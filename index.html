@@ -870,7 +870,7 @@ function endWheelie() {
     tricks++;
     bump(3);
     gainPop(bonus, lx(curLT,0), GROUND_Y-70, '#4ade80');
-    banner('WHEELIE ' + secs.toFixed(1) + 's!', '#16a34a');
+    banner('ONE WHEELING ' + secs.toFixed(1) + 's!', '#16a34a');
     sfx('trick');
   }
   wAng = 0; wVel = 0; wTime = 0; wPts = 0;
@@ -1615,24 +1615,16 @@ function drawPlayer() {
   if (spinning) ctx.rotate(spinAng);                        // barrel-roll trick in the air
 
   var lift = clamp(wAng / W_MAX, 0, 1);    // one-wheeling: the front rises
-  var up = lift * 30;
+  var up = lift * 46;
+  if (lift > 0.05) ctx.rotate(Math.sin(frame * 0.18) * 0.035 * lift);   // balancing wobble
   var bob = (grounded && wAng === 0) ? Math.sin(frame * 0.45) * 0.7 : 0;
   var spin = travel * 160;
-  var barY = -90 - up;                      // handlebar height
-  var lean = lift * 7;                      // rider leans back on one wheel
+  var barY = -90 - up * 0.8;                // handlebar rises above the rider's head
+  var lean = lift * 14;                     // rider leans back on one wheel
 
   // ── Bike (back to front) ──
   // front wheel: hidden on the road, rises into view behind the rider when one-wheeling
-  if (up > 6) {
-    var fy = barY - 16 - up * 0.55;
-    ctx.fillStyle = '#0b1220';
-    ctx.beginPath(); ctx.roundRect(-7, fy - 13, 14, 26, 6); ctx.fill();
-    ctx.fillStyle = 'rgba(148,163,184,0.45)';
-    var ftr = (spin * 5) % 6;
-    for (var fty = fy - 11 + ftr; fty < fy + 11; fty += 6) ctx.fillRect(-4, fty, 8, 1.6);
-    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5;                       // front forks
-    ctx.beginPath(); ctx.moveTo(-8, barY + 4); ctx.lineTo(-7, fy); ctx.moveTo(8, barY + 4); ctx.lineTo(7, fy); ctx.stroke();
-  }
+  // (front wheel is drawn after the rider so it's always visible when one-wheeling)
 
   // round mirrors on tall stalks + wide handlebar
   ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
@@ -1701,10 +1693,10 @@ function drawPlayer() {
   ctx.lineTo(10, -30); ctx.quadraticCurveTo(10, -44, 0, -44); ctx.quadraticCurveTo(-10, -44, -10, -30); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#facc15';                                                       // number plate
-  ctx.beginPath(); ctx.roundRect(-12, -44, 24, 11, 2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-14, -44, 28, 11, 2); ctx.fill();
   ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = '#111827'; ctx.font = 'bold 7px Arial';
-  ctx.fillText('NWB 70', 0, -38.3);
+  ctx.fillStyle = '#111827'; ctx.font = 'bold 7.5px Arial';
+  ctx.fillText('NAWAB', 0, -38.3);
   ctx.fillStyle = nightAmt > 0.3 ? '#ff4d4d' : '#dc2626';                         // tail light
   ctx.beginPath(); ctx.roundRect(-7, -51, 14, 5, 2.5); ctx.fill();
   ctx.fillStyle = '#fb923c'; circle(-11, -48.5, 2.2, '#fb923c'); circle(11, -48.5, 2.2, '#fb923c');   // indicators
@@ -1753,9 +1745,9 @@ function drawPlayer() {
   // arms out wide to the handlebar
   [-1, 1].forEach(function(sd) {
     ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 8.5;
-    ctx.beginPath(); ctx.moveTo(sd * 14, tTop + 8); ctx.quadraticCurveTo(sd * 28, tTop + 12, sd * 30, barY + 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sd * 14, tTop + 8); ctx.quadraticCurveTo(sd * 28, Math.max(barY + 6, tTop + 12 - lift * 20), sd * 30, barY + 2); ctx.stroke();
     ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(sd * 14.5, tTop + 7); ctx.quadraticCurveTo(sd * 27, tTop + 10, sd * 29, barY + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sd * 14.5, tTop + 7); ctx.quadraticCurveTo(sd * 27, Math.max(barY + 8, tTop + 10 - lift * 20), sd * 29, barY + 4); ctx.stroke();
     circle(sd * 30, barY + 1, 4.8, '#111827');                                    // gloves on the grips
   });
 
@@ -1790,6 +1782,29 @@ function drawPlayer() {
   ctx.beginPath(); ctx.ellipse(-6, hy - 7, 4.5, 2.6, -0.7, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(-10, hy + 9); ctx.quadraticCurveTo(0, hy + 15, 10, hy + 9); ctx.stroke();
+
+  // front wheel up in the air above everything while one-wheeling
+  if (lift > 0.08) {
+    ctx.translate(0, -bob);
+    var fa = clamp((lift - 0.08) / 0.15, 0, 1);
+    ctx.globalAlpha *= fa;
+    var fy = barY - 24 - lift * 10;
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3.2;                        // front forks
+    ctx.beginPath(); ctx.moveTo(-10, barY + 2); ctx.lineTo(-9, fy + 8); ctx.moveTo(10, barY + 2); ctx.lineTo(9, fy + 8); ctx.stroke();
+    ctx.fillStyle = '#ef4444';                                              // front mudguard
+    ctx.beginPath(); ctx.roundRect(-11, fy + 9, 22, 6, 3); ctx.fill();
+    var fw = ctx.createLinearGradient(-9, 0, 9, 0);
+    fw.addColorStop(0, '#0b1220'); fw.addColorStop(0.45, '#334155'); fw.addColorStop(1, '#0b1220');
+    ctx.fillStyle = fw;
+    ctx.beginPath(); ctx.roundRect(-8.5, fy - 15, 17, 30, 8); ctx.fill();
+    ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,0.5)';
+    var ftr = (spin * 5) % 7;
+    for (var fty = fy - 13 + ftr; fty < fy + 13; fty += 7) {
+      ctx.beginPath(); ctx.moveTo(-5, fty); ctx.lineTo(0, fty + 2.6); ctx.lineTo(5, fty); ctx.lineTo(5, fty + 1.6); ctx.lineTo(0, fty + 4.2); ctx.lineTo(-5, fty + 1.6); ctx.closePath(); ctx.fill();
+    }
+    if (nightAmt > 0.3) glow(0, fy + 18, 20, 'rgba(255,250,220,' + (0.6 * nightAmt) + ')');   // headlight pointing at the sky
+  }
 
   ctx.restore();
 }
