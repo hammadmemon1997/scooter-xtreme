@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1026">
+<meta name="description" content="Nawab Scooter - a relaxing, addictive endless scooter rider. Wheelies, flips, power-ups, day and night, daily missions. Free in your browser.">
+<meta property="og:title" content="Nawab Scooter">
+<meta property="og:description" content="Ride, wheelie and flip through day and night. Can you beat my score?">
+<meta property="og:image" content="https://nawab-scooter.vercel.app/icon-512.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nawab Scooter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Nawab Scooter</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap');
@@ -18,6 +31,9 @@ body.touch #wrap{border-radius:0;box-shadow:none}
 .hn{font-family:'Fredoka One',cursive,Arial;font-size:21px;color:#fff;line-height:1.2;text-shadow:0 2px 6px rgba(0,0,0,.4)}
 #trickEl{position:absolute;top:33%;left:50%;transform:translate(-50%,-50%) scale(0);font-family:'Fredoka One',cursive,Arial;font-size:24px;color:#fff;padding:7px 22px;border-radius:14px;pointer-events:none;transition:transform .2s,opacity .2s;opacity:0;white-space:nowrap;z-index:10;text-shadow:0 2px 0 rgba(0,0,0,.25)}
 #trickEl.on{transform:translate(-50%,-50%) scale(1);opacity:1}
+#pauseBtn{position:absolute;right:14px;top:66px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(8,12,32,.55);color:#fff;font:bold 14px Arial,sans-serif;letter-spacing:1px;z-index:6;display:none;align-items:center;justify-content:center;cursor:pointer}
+body.playing #pauseBtn{display:flex}
+body.playing #muteBtn{top:112px;top:calc(max(12px,env(safe-area-inset-top)) + 100px)}
 #muteBtn{position:absolute;right:14px;top:66px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(8,12,32,.55);color:#fff;font-size:19px;line-height:1;z-index:30;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:Arial,sans-serif}
 #muteBtn.off{opacity:.5}
 #muteBtn.off::after{content:'';position:absolute;width:26px;height:2px;background:#f87171;transform:rotate(-45deg)}
@@ -25,7 +41,8 @@ body.touch #wrap{border-radius:0;box-shadow:none}
 .pill{font-family:'Fredoka One',cursive,Arial;font-size:12px;color:#fff;padding:3px 10px;border-radius:12px;letter-spacing:1px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;background:linear-gradient(180deg,rgba(11,16,38,.82),rgba(6,8,22,.95));z-index:20;padding:16px;touch-action:pan-y}
 .scr .in{margin:auto;display:flex;flex-direction:column;align-items:center;gap:11px;width:100%}
-.scr.off{display:none}
+.scr{transition:opacity .35s ease,visibility .35s}
+.scr.off{opacity:0;visibility:hidden;pointer-events:none}
 .scr,.scr *{touch-action:pan-y}
 .gt{font-family:'Fredoka One',cursive,Arial;font-size:54px;color:#fff;text-align:center;line-height:.95;text-shadow:0 4px 0 #b45309,0 10px 30px rgba(249,115,22,.45)}
 .gt span{color:#fbbf24;display:block}
@@ -71,6 +88,17 @@ body.touch #mb{display:flex}
 .btn.go:disabled{filter:grayscale(1);opacity:.5}
 .btn.sm{font-size:18px;padding:9px 34px}
 .lnk{background:none;border:none;color:rgba(255,255,255,.6);font-family:'Fredoka One',cursive,Arial;font-size:13px;letter-spacing:2px;cursor:pointer;padding:6px}
+.modes{display:flex;gap:6px;width:100%;max-width:300px}
+.mode{flex:1;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;border-radius:12px;padding:7px 6px;cursor:pointer;font-family:'Fredoka One',cursive,Arial;font-size:15px;letter-spacing:1px;transition:background .2s,border-color .2s}
+.mode small{display:block;font-family:'Nunito',Arial;font-size:10px;letter-spacing:0;color:rgba(255,255,255,.6);margin-top:1px}
+.mode.on{border-color:#fbbf24;background:rgba(251,191,36,.18)}
+.mode.zen.on{border-color:#5eead4;background:rgba(45,212,191,.18)}
+.setrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tog{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:20px;padding:7px 14px;font-family:'Fredoka One',cursive,Arial;font-size:13px;letter-spacing:1px;cursor:pointer}
+.tog.offt{opacity:.45;text-decoration:line-through}
+.gt{animation:float 3.2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.gt{animation:none}}
 .kbd{display:inline}
 body.touch .kbd{display:none}
 .tch{display:none}
@@ -87,6 +115,7 @@ body.touch .tch{display:inline}
   </div>
   <div id="pw"></div>
   <div id="cb"><span id="cbT"></span><span id="cbBarW"><i id="cbBar"></i></span></div>
+  <button id="pauseBtn" aria-label="Pause">II</button>
   <button id="muteBtn" aria-label="Sound on or off">&#9835;</button>
   <div id="trickEl"></div>
   <div id="mb">
@@ -100,6 +129,10 @@ body.touch .tch{display:inline}
   <div class="scr" id="sStart"><div class="in">
     <div class="gt">NAWAB<span>SCOOTER</span></div>
     <div class="gsub">endless rider</div>
+    <div class="modes">
+      <button class="mode" id="modeArcade" data-m="arcade">ARCADE<small>Dodge traffic, chase records</small></button>
+      <button class="mode zen" id="modeZen" data-m="zen">ZEN<small>No crashes. Just ride &amp; relax</small></button>
+    </div>
     <div class="grid2">
       <div class="tip"><div class="tipic">&#8592; &#8594;</div><div class="tiptx"><span class="kbd">Arrow keys or A / D</span><span class="tch">Swipe or tap &#9664; &#9654;</span> to switch lanes</div></div>
       <div class="tip"><div class="tipic">&#8593; JUMP</div><div class="tiptx"><span class="kbd">Space or &#8593;</span><span class="tch">Swipe up or tap &#9650;</span> to jump and flip</div></div>
@@ -128,8 +161,21 @@ body.touch .tch{display:inline}
     <div class="dlbl" id="oBank" style="color:#fde047"></div>
     <button class="btn go" id="btnRevive">KEEP RIDING</button>
     <button class="btn sm" id="btnRetry">NEW RUN</button>
+    <button class="tog" id="btnShare">SHARE MY SCORE</button>
     <div class="mis" id="mOver"></div>
     <button class="lnk" id="btnMenu">UPGRADES &amp; MENU</button>
+  </div></div>
+
+  <!-- Pause screen -->
+  <div class="scr off" id="sPause"><div class="in">
+    <div class="gt" style="font-size:44px">PAUSED</div>
+    <button class="btn" id="btnResume">RESUME</button>
+    <div class="setrow">
+      <button class="tog" id="tMusic">MUSIC</button>
+      <button class="tog" id="tSfx">SOUNDS</button>
+      <button class="tog" id="tVib">VIBRATION</button>
+    </div>
+    <button class="lnk" id="btnQuit">QUIT TO MENU</button>
   </div></div>
 </div>
 
@@ -229,12 +275,34 @@ function mixRGB(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+
 function rgbStr(c, a) {
   return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + (a === undefined ? 1 : a) + ')';
 }
+// Soft glows are pre-rendered once per colour and stamped with drawImage:
+// far cheaper on phones than building gradients or canvas shadows every frame.
+var _glowSprites = {};
+function glowSprite(rgb) {
+  var c = _glowSprites[rgb];
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 64;
+  var g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(' + rgb + ',1)');
+  gr.addColorStop(0.35, 'rgba(' + rgb + ',0.5)');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  _glowSprites[rgb] = c;
+  return c;
+}
+var _rgbaRe = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\s*\)/;
 function glow(x, y, r, col) {
   if (r <= 0.5) return;
-  var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  var m = _rgbaRe.exec(col);
+  if (!m) return;
+  var a = m[4] === undefined ? 1 : +m[4];
+  if (a <= 0.003) return;
+  var prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * Math.min(1, a);
+  ctx.drawImage(glowSprite(Math.round(m[1]) + ',' + Math.round(m[2]) + ',' + Math.round(m[3])), x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = prev;
 }
+function glowHex(x, y, r, hex, a) { glow(x, y, r, rgbStr(hexRGB(hex), a)); }
 
 // Static backdrop data (generated once)
 (function(){
@@ -272,14 +340,25 @@ function tod(day, dusk, night) {
 var AC = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null, eng = null;
 var muted = false;
 try { muted = localStorage.getItem('nawabMute') === '1'; } catch (e) {}
+var SET = { music:true, sfx:true, vib:true };
+try {
+  var _st = JSON.parse(localStorage.getItem('nawabSet') || 'null');
+  if (_st) { SET.music = _st.music !== false; SET.sfx = _st.sfx !== false; SET.vib = _st.vib !== false; }
+} catch (e) {}
+function saveSet() { try { localStorage.setItem('nawabSet', JSON.stringify(SET)); } catch (e) {} }
+function applySet() {
+  if (sfxBus) sfxBus.gain.setTargetAtTime(SET.sfx ? 0.8 : 0, AC.currentTime, 0.02);
+  if (musicBus) musicBus.gain.setTargetAtTime(SET.music ? 0.35 : 0, AC.currentTime, 0.02);
+}
+function buzz(ms) { if (!SET.vib) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 function audioInit() {
   if (AC) { if (AC.state === 'suspended' && AC.resume) AC.resume(); return; }
   var C = window.AudioContext || window.webkitAudioContext;
   if (!C) return;
   try { AC = new C(); } catch (e) { AC = null; return; }
   master = AC.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(AC.destination);
-  sfxBus = AC.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
-  musicBus = AC.createGain(); musicBus.gain.value = 0.35; musicBus.connect(master);
+  sfxBus = AC.createGain(); sfxBus.gain.value = SET.sfx ? 0.8 : 0; sfxBus.connect(master);
+  musicBus = AC.createGain(); musicBus.gain.value = SET.music ? 0.35 : 0; musicBus.connect(master);
   noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   var d = noiseBuf.getChannelData(0);
   for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -342,7 +421,7 @@ function engineUpdate() {
 var musicOn = false, mStep = 0, mNext = 0, BPM = 116;
 var PROG = [[45, 0], [41, 1], [48, 1], [43, 1]]; // root midi, 0 = minor, 1 = major
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-function musicStart() { if (!AC) return; musicOn = true; mStep = 0; mNext = AC.currentTime + 0.08; }
+function musicStart() { if (!AC) return; BPM = MODE === 'zen' ? 84 : 116; musicOn = true; mStep = 0; mNext = AC.currentTime + 0.08; }
 function musicStop() { musicOn = false; }
 function musicTick() {
   if (!AC || !musicOn) return;
@@ -355,6 +434,15 @@ function musicTick() {
 }
 function playStep(s, dl) {
   var ch = PROG[Math.floor(s / 16)], r = ch[0], st = s % 16;
+  var iv0 = ch[1] ? [0, 4, 7, 12] : [0, 3, 7, 12];
+  if (MODE === 'zen') {
+    // calm version: soft pad chords, gentle bass and a slow sparkle melody
+    if (st === 0) iv0.slice(0, 3).forEach(function(v){ tone(mf(r + 12 + v), 1.9, 'triangle', 0.05, 0, dl, musicBus); });
+    if (st === 0 || st === 8) tone(mf(r), 0.9, 'sine', 0.2, 0, dl, musicBus);
+    if (st % 4 === 2) tone(mf(r + 24 + iv0[(s >> 2) % 4]), 0.5, 'sine', 0.045, 0, dl, musicBus);
+    if (st === 12) noise(0.6, 0.025, 'bandpass', 900, dl, musicBus);
+    return;
+  }
   if (st % 4 === 0) tone(150, 0.16, 'sine', 0.5, 45, dl, musicBus);
   if (st % 4 === 2) noise(0.05, 0.12, 'highpass', 7000, dl, musicBus);
   if (st === 4 || st === 12) noise(0.14, 0.22, 'bandpass', 1800, dl, musicBus);
@@ -449,8 +537,14 @@ function renderShop() {
   });
 }
 
-best = 0;
-try { best = parseInt(localStorage.getItem('nawabScooterBest') || '0', 10) || 0; } catch (e) {}
+var MODE = 'arcade';
+try { if (localStorage.getItem('nawabMode') === 'zen') MODE = 'zen'; } catch (e) {}
+function bestKey() { return MODE === 'zen' ? 'nawabZenBest' : 'nawabScooterBest'; }
+function loadBest() { best = 0; try { best = parseInt(localStorage.getItem(bestKey()) || '0', 10) || 0; } catch (e) {} }
+function saveBest() { if (score > best) { best = score; try { localStorage.setItem(bestKey(), String(best)); } catch (e) {} return true; } return false; }
+loadBest();
+var tutSeen = false;
+try { tutSeen = localStorage.getItem('nawabTut') === '1'; } catch (e) {}
 
 var TRICK_NAMES = ['BACKFLIP!', 'DOUBLE FLIP!', 'TRIPLE SPIN!', 'MEGA SPIN!'];
 var TRICK_COLS  = ['#f97316', '#a855f7', '#06b6d4', '#eab308'];
@@ -497,6 +591,7 @@ function init() {
   obstacles=[]; collectibles=[]; ramps=[]; particles=[]; popups=[]; scenery=[];
   for (var z = -0.1; z < 1; z += 0.09) spawnScenery(z);
   document.getElementById('trickEl').classList.remove('on');
+  bQueue = []; bShownAt = -999;
   updHUD(); updPills(); updCombo();
 }
 
@@ -645,7 +740,18 @@ function popup(x, y, text, col) {
 }
 
 // ── Banners & power-up pills ──────────────────────────────────────────────────
+// Banners queue up (max 2 waiting) so a message is never wiped out by the next one
+var bQueue = [], bShownAt = -999;
 function banner(text, col, frames) {
+  if (trickTimer > 0 && STATE === 'play' && frame - bShownAt < 40) {
+    bQueue.push([text, col, frames]);
+    if (bQueue.length > 2) bQueue.shift();
+    return;
+  }
+  showBanner(text, col, frames);
+}
+function showBanner(text, col, frames) {
+  bShownAt = frame;
   var el = document.getElementById('trickEl');
   el.textContent = text;
   el.style.background = col;
@@ -654,7 +760,7 @@ function banner(text, col, frames) {
   trickTimer = frames || 75;
 }
 function showTrick(n) {
-  tricks++;
+  tricks++; buzz(15);
   var idx = Math.min(n-1, 3);
   banner(TRICK_NAMES[idx], TRICK_COLS[idx]);
 }
@@ -714,7 +820,10 @@ function updateWheelie() {
     if (wTime > 0) endWheelie();
     return;
   }
-  if (wAng > W_MAX) { loopOut(); return; }
+  if (wAng > W_MAX) {
+    if (MODE === 'zen') { wHeld = false; setWBtn(false); popup(lx(curLT,0), GROUND_Y-80, 'WHOA, TOO HIGH!', '#5eead4'); shake = 4; endWheelie(); return; }
+    loopOut(); return;
+  }
   if (wAng > 0.12) {
     wTime++;
     if (wTime > wBest) wBest = wTime;
@@ -743,7 +852,7 @@ function loopOut() {
 function update() {
   frame++;
   boost = Math.max(0, boost - 0.00004);
-  speed = Math.min(0.03, Math.min(0.026, 0.0095 + frame * 0.0000035) + boost);
+  speed = Math.min(0.03, Math.min(MODE === 'zen' ? 0.019 : 0.026, 0.0095 + frame * 0.0000035) + boost);
   dist += speed * 3.5;
   travel += speed;
   bgOff  = (bgOff  + speed * 0.22) % 1;
@@ -762,10 +871,15 @@ function update() {
   if (dist >= nextMile) { banner(nextMile + 'm!', '#0ea5e9', 60); sfx('mile'); nextMile += 250; }
   if (!bestBeaten && best > 0 && score > best) { bestBeaten = true; banner('NEW BEST!', '#ca8a04', 90); sfx('mission'); }
 
-  // First-ride hint so nobody misses the wheelie
-  if (!hinted && frame === 150 && wBest === 0) {
+  // Gentle first-ride tutorial (once), then just a wheelie reminder
+  if (!tutSeen) {
+    if (frame === 40)  banner(IS_TOUCH ? 'SWIPE OR TAP \u25C0 \u25B6 TO STEER' : 'ARROW KEYS TO STEER', '#0ea5e9', 110);
+    if (frame === 190) banner(IS_TOUCH ? 'SWIPE UP OR TAP \u25B2 TO JUMP' : 'SPACE OR \u2191 TO JUMP', '#f97316', 110);
+    if (frame === 340) { banner(IS_TOUCH ? 'HOLD WHEELIE FOR ONE WHEEL!' : 'HOLD \u2193 FOR A WHEELIE!', '#16a34a', 130); hinted = true; }
+    if (frame === 500) { tutSeen = true; try { localStorage.setItem('nawabTut', '1'); } catch (e) {} }
+  } else if (!hinted && frame === 150 && wBest === 0) {
     hinted = true;
-    banner(IS_TOUCH ? 'HOLD WHEELIE BUTTON!' : 'HOLD ↓ FOR A WHEELIE!', '#16a34a', 120);
+    banner(IS_TOUCH ? 'HOLD WHEELIE BUTTON!' : 'HOLD \u2193 FOR A WHEELIE!', '#16a34a', 120);
   }
 
   // Wheelie physics (ground only)
@@ -799,6 +913,9 @@ function update() {
   if (trickTimer > 0) {
     trickTimer--;
     if (trickTimer === 0) document.getElementById('trickEl').classList.remove('on');
+  } else if (bQueue.length) {
+    var nb = bQueue.shift();
+    showBanner(nb[0], nb[1], Math.min(nb[2] || 75, 70));
   }
 
   // Move objects toward camera (z decreases)
@@ -841,6 +958,15 @@ function update() {
           sfx('shield');
           obstacles.splice(i, 1); i--;
           updPills();
+          continue;
+        }
+        if (MODE === 'zen') {
+          // Zen: no crash, just a soft bump
+          obstacles.splice(i, 1); i--;
+          invuln = 40; shake = 4; combo = 0; comboT = 0; updCombo();
+          burst(lx(curLT,0), GROUND_Y - 20, '#5eead4', 12);
+          popup(lx(curLT,0), GROUND_Y - 85, 'BUMP!', '#5eead4');
+          sfx('land'); buzz(30);
           continue;
         }
         die(); return;
@@ -1222,11 +1348,10 @@ function drawObstacle(o) {
       ctx.beginPath(); ctx.moveTo(st, -bh0); ctx.lineTo(st + 6*sc, -bh0); ctx.lineTo(st + 6*sc + bh0*0.45, -bh0*0.55); ctx.lineTo(st + bh0*0.45, -bh0*0.55); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
-    ctx.save();
-    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10*sc;
-    circle(-bw0/2 + 5*sc, -bh0 - 4*sc, 4*sc, (frame % 30 < 15) ? '#fde047' : '#a16207');
-    circle(bw0/2 - 5*sc, -bh0 - 4*sc, 4*sc, (frame % 30 < 15) ? '#a16207' : '#fde047');
-    ctx.restore();
+    var blinkL = frame % 30 < 15;
+    glowHex(blinkL ? -bw0/2 + 5*sc : bw0/2 - 5*sc, -bh0 - 4*sc, 12*sc, '#fde047', 0.8);
+    circle(-bw0/2 + 5*sc, -bh0 - 4*sc, 4*sc, blinkL ? '#fde047' : '#a16207');
+    circle(bw0/2 - 5*sc, -bh0 - 4*sc, 4*sc, blinkL ? '#a16207' : '#fde047');
     ctx.restore(); return;
   }
 
@@ -1262,7 +1387,8 @@ function drawObstacle(o) {
   ctx.fillRect(-7*sc, -bh*0.28, 14*sc, 5*sc);
 
   ctx.save();
-  ctx.shadowColor = '#fef9c3'; ctx.shadowBlur = 12*sc;
+  glowHex(-bw*0.36, -bh*0.6, 13*sc, '#fef9c3', 0.7);
+  glowHex( bw*0.36, -bh*0.6, 13*sc, '#fef9c3', 0.7);
   ctx.fillStyle = '#fffbe6';
   ctx.beginPath(); ctx.ellipse(-bw*0.36, -bh*0.6, 6*sc, 4*sc, 0, 0, Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.ellipse( bw*0.36, -bh*0.6, 6*sc, 4*sc, 0, 0, Math.PI*2); ctx.fill();
@@ -1277,26 +1403,22 @@ function drawCollectible(c) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.beginPath(); ctx.ellipse(sx, y, 7*sc, 2.5*sc, 0, 0, Math.PI*2); ctx.fill();
   ctx.save(); ctx.translate(sx, y + bob - 16*sc);
-  ctx.shadowBlur = 12*sc;
+  glowHex(0, PW[c.type] ? -4*sc : 0, (PW[c.type] ? 26 : 17) * sc, c.col, 0.55);
 
   if (c.type === 'gem') {
-    ctx.shadowColor = '#22d3ee';
     var gs = 11*sc;
     ctx.fillStyle = '#0891b2';
     ctx.beginPath(); ctx.moveTo(0, -gs); ctx.lineTo(gs*0.8, 0); ctx.lineTo(0, gs); ctx.lineTo(-gs*0.8, 0); ctx.closePath(); ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#67e8f9';
     ctx.beginPath(); ctx.moveTo(0, -gs); ctx.lineTo(gs*0.8, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath(); ctx.moveTo(0, -gs); ctx.lineTo(-gs*0.35, -gs*0.35); ctx.lineTo(0, -gs*0.2); ctx.closePath(); ctx.fill();
   } else if (c.type === 'nitro') {
-    ctx.shadowColor = '#c084fc';
     var cw = 12*sc, ch = 18*sc;
     var ng = ctx.createLinearGradient(-cw/2, 0, cw/2, 0);
     ng.addColorStop(0, '#7e22ce'); ng.addColorStop(0.5, '#d8b4fe'); ng.addColorStop(1, '#7e22ce');
     ctx.fillStyle = ng;
     ctx.beginPath(); ctx.roundRect(-cw/2, -ch/2, cw, ch, 3*sc); ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-cw*0.3, -ch/2 - 3*sc, cw*0.6, 3*sc);
     if (sc > 0.45) {
       ctx.fillStyle = '#fff';
@@ -1307,14 +1429,12 @@ function drawCollectible(c) {
   } else if (PW[c.type]) {
     // power-up badge
     var pr = 13*sc, pc = PW[c.type].col;
-    ctx.shadowColor = pc; ctx.shadowBlur = 16*sc;
     ctx.translate(0, -4*sc);
     ctx.rotate(Math.sin(frame*0.06) * 0.25);
     var pg = ctx.createRadialGradient(-pr*0.3, -pr*0.3, 1, 0, 0, pr);
     pg.addColorStop(0, shiftCol(pc, 70)); pg.addColorStop(1, pc);
     ctx.fillStyle = pg;
     ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI*2); ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, 1.8*sc);
     ctx.beginPath(); ctx.arc(0, 0, pr - 1.5*sc, 0, Math.PI*2); ctx.stroke();
     ctx.lineWidth = Math.max(1.2, 2.8*sc); ctx.lineCap = 'round';
@@ -1334,14 +1454,12 @@ function drawCollectible(c) {
     }
   } else {
     var squash = Math.abs(Math.cos(frame*0.08 + c.lt*5));
-    ctx.shadowColor = '#fcd34d';
     ctx.scale(Math.max(0.2, squash), 1);
     circle(0, 0, 9*sc, '#d97706');
-    ctx.shadowBlur = 0;
     circle(0, 0, 7*sc, '#fcd34d');
     circle(-2*sc, -2*sc, 2.5*sc, 'rgba(255,255,255,0.7)');
   }
-  ctx.shadowBlur = 0; ctx.restore();
+  ctx.restore();
 }
 
 // ── Drawing: rider ────────────────────────────────────────────────────────────
@@ -1641,10 +1759,16 @@ function render() {
 }
 
 // ── HUD ───────────────────────────────────────────────────────────────────────
-function updHUD() {
-  document.getElementById('hS').textContent = score;
-  document.getElementById('hB').textContent = Math.max(best, score);
-  document.getElementById('hC').textContent = coins;
+var shownScore = 0, _hudS = -1, _hudB = -1, _hudC = -1;
+function updHUD() { hudTick(true); }
+function hudTick(force) {
+  // the score counts up smoothly instead of jumping
+  if (score < shownScore || STATE !== 'play') shownScore = score;
+  else shownScore += Math.ceil((score - shownScore) * 0.2);
+  var b = Math.max(best, score);
+  if (shownScore !== _hudS) { _hudS = shownScore; document.getElementById('hS').textContent = shownScore; }
+  if (b !== _hudB) { _hudB = b; document.getElementById('hB').textContent = b; }
+  if (coins !== _hudC) { _hudC = coins; document.getElementById('hC').textContent = coins; }
 }
 
 // ── Die ───────────────────────────────────────────────────────────────────────
@@ -1653,12 +1777,10 @@ function die() {
   burst(lx(curLT,0), GROUND_Y+pY-20, '#f97316', 18);
   burst(lx(curLT,0), GROUND_Y+pY-20, '#fcd34d', 10);
   sfx('crash'); musicStop();
-  try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) {}
+  buzz(120);
   checkMissions();
-  if (score > best) {
-    best = score; document.getElementById('oNB').style.display = 'block';
-    try { localStorage.setItem('nawabScooterBest', String(best)); } catch (e) {}
-  } else { document.getElementById('oNB').style.display = 'none'; }
+  document.getElementById('oNB').style.display = saveBest() ? 'block' : 'none';
+  document.body.classList.remove('playing');
   document.getElementById('oSc').textContent = score;
   document.getElementById('oCo').textContent = coins;
   document.getElementById('oTr').textContent = tricks;
@@ -1675,7 +1797,25 @@ function die() {
 }
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
-function loop() {
+// Fixed 60 updates per second on every screen (60/90/120 Hz), so the game
+// runs at the same speed everywhere and never stutters from timing jitter.
+var STEP = 1000 / 60, acc = 0, lastT = 0, paused = false;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  ts = ts || 0;
+  if (!lastT) lastT = ts;
+  var dt = ts - lastT; lastT = ts;
+  if (dt > 200) dt = STEP;          // returning from another tab: don't fast-forward
+  acc += dt;
+  var steps = 0;
+  while (acc >= STEP - 1.5 && steps < 4) { tick(); acc -= STEP; steps++; }
+  if (acc < -STEP) acc = 0;
+  if (steps === 4) acc = 0;
+  if (steps > 0) { engineUpdate(); hudTick(false); render(); }
+  musicTick();
+}
+function tick() {
+  if (paused) return;
   if (STATE === 'play') update();
   else { // keep effects alive on the menus
     particles = particles.filter(function(p){ return p.life > 0; });
@@ -1684,24 +1824,62 @@ function loop() {
     popups.forEach(function(p){ p.y+=p.vy; p.life-=0.022; });
     if (STATE === 'start') { travel += 0.006; bgOff = (bgOff + 0.0015) % 1; frame++; }
   }
-  engineUpdate();
-  musicTick();
-  render();
-  requestAnimationFrame(loop);
+}
+
+function pauseGame() {
+  if (STATE !== 'play' || paused) return;
+  paused = true; wheelieOff(); musicStop();
+  if (eng) eng.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
+  renderToggles();
+  document.getElementById('sPause').classList.remove('off');
+}
+function resumeGame() {
+  if (!paused) return;
+  paused = false; acc = 0;
+  audioInit(); musicStart();
+  document.getElementById('sPause').classList.add('off');
+}
+function quitToMenu() {
+  paused = false;
+  saveBest(); saveGame();
+  musicStop();
+  document.getElementById('sPause').classList.add('off');
+  document.getElementById('sOver').classList.add('off');
+  document.getElementById('oWhy').style.display = 'none';
+  document.body.classList.remove('playing');
+  init(); STATE = 'start';
+  loadBest(); updHUD();
+  renderShop(); renderMissions(); renderModes();
+  document.getElementById('sStart').classList.remove('off');
+}
+function renderToggles() {
+  [['tMusic', 'music'], ['tSfx', 'sfx'], ['tVib', 'vib']].forEach(function(t) {
+    var el = document.getElementById(t[0]);
+    if (SET[t[1]]) el.classList.remove('offt'); else el.classList.add('offt');
+  });
+}
+function renderModes() {
+  document.getElementById('modeArcade').className = 'mode' + (MODE === 'arcade' ? ' on' : '');
+  document.getElementById('modeZen').className = 'mode zen' + (MODE === 'zen' ? ' on' : '');
+}
+function setMode(m) {
+  MODE = m === 'zen' ? 'zen' : 'arcade';
+  try { localStorage.setItem('nawabMode', MODE); } catch (e) {}
+  loadBest(); updHUD(); renderModes();
 }
 
 // ── Controls ──────────────────────────────────────────────────────────────────
-function goLeft()  { if (STATE !== 'play') return; if (lane > 0) { lane--; sfx('lane'); } tarLT = LANES[lane]; }
-function goRight() { if (STATE !== 'play') return; if (lane < 2) { lane++; sfx('lane'); } tarLT = LANES[lane]; }
+function goLeft()  { if (STATE !== 'play' || paused) return; if (lane > 0) { lane--; sfx('lane'); } tarLT = LANES[lane]; }
+function goRight() { if (STATE !== 'play' || paused) return; if (lane < 2) { lane++; sfx('lane'); } tarLT = LANES[lane]; }
 function doJump()  {
-  if (STATE !== 'play' || !grounded) return;
+  if (STATE !== 'play' || paused || !grounded) return;
   if (wAng > 0 || wTime > 0) endWheelie();
   pVY = -19; grounded = false; pY = 0;
   spinning = true; spinAng = 0;
   burst(lx(curLT,0), GROUND_Y, '#dc2626', 8);
   sfx('jump');
 }
-function wheelieOn()  { if (STATE !== 'play') return; wHeld = true;  setWBtn(true); }
+function wheelieOn()  { if (STATE !== 'play' || paused) return; wHeld = true;  setWBtn(true); }
 function wheelieOff() { wHeld = false; setWBtn(false); }
 
 document.addEventListener('keydown', function(e) {
@@ -1710,6 +1888,7 @@ document.addEventListener('keydown', function(e) {
   else if (e.key==='ArrowUp' || e.key==='w' || e.key==='W' || e.key===' ') { doJump(); e.preventDefault(); }
   else if (e.key==='ArrowDown' || e.key==='s' || e.key==='S' || e.key==='Shift') { wheelieOn(); e.preventDefault(); }
   else if (e.key==='m' || e.key==='M') { audioInit(); setMute(!muted); }
+  else if (e.key==='p' || e.key==='P' || e.key==='Escape') { if (paused) resumeGame(); else pauseGame(); }
   else if (e.key==='Enter') {
     if (STATE === 'start') document.getElementById('btnStart').click();
     else if (STATE === 'dead' && !document.getElementById('sOver').classList.contains('off')) {
@@ -1780,7 +1959,9 @@ muteBtn.addEventListener('click', function(e){
 
 function startRun() {
   audioInit();
-  init(); STATE = 'play';
+  loadBest();
+  init(); STATE = 'play'; paused = false;
+  document.body.classList.add('playing');
   if (SAVE.up.shield) { pShield = true; updPills(); }
   musicStart();
 }
@@ -1796,6 +1977,7 @@ function revive() {
   SAVE.bank -= c; saveGame();
   reviveCount++;
   STATE = 'play';
+  document.body.classList.add('playing');
   document.getElementById('sOver').classList.add('off');
   document.getElementById('oWhy').style.display = 'none';
   obstacles = obstacles.filter(function(o){ return o.z > 0.55; });
@@ -1808,12 +1990,31 @@ function revive() {
   updHUD();
 }
 document.getElementById('btnRevive').addEventListener('click', revive);
-document.getElementById('btnMenu').addEventListener('click', function(){
-  init(); STATE = 'start';
-  document.getElementById('sOver').classList.add('off');
-  document.getElementById('oWhy').style.display = 'none';
-  document.getElementById('sStart').classList.remove('off');
-  renderShop(); renderMissions();
+document.getElementById('btnMenu').addEventListener('click', quitToMenu);
+document.getElementById('pauseBtn').addEventListener('click', function(e){ pauseGame(); e.currentTarget.blur(); });
+document.getElementById('btnResume').addEventListener('click', resumeGame);
+document.getElementById('btnQuit').addEventListener('click', quitToMenu);
+document.getElementById('modeArcade').addEventListener('click', function(){ setMode('arcade'); });
+document.getElementById('modeZen').addEventListener('click', function(){ setMode('zen'); });
+[['tMusic', 'music'], ['tSfx', 'sfx'], ['tVib', 'vib']].forEach(function(t) {
+  document.getElementById(t[0]).addEventListener('click', function(){
+    SET[t[1]] = !SET[t[1]]; saveSet(); audioInit(); applySet(); renderToggles();
+    if (t[1] === 'vib' && SET.vib) buzz(30);
+  });
+});
+document.getElementById('btnShare').addEventListener('click', function(){
+  var url = location.protocol === 'https:' ? location.origin + '/' : 'https://nawab-scooter.vercel.app/';
+  var text = 'I scored ' + score + ' in Nawab Scooter' + (MODE === 'zen' ? ' (Zen)' : '') + '! Can you beat me?';
+  var btn = this;
+  function done(msg) { btn.textContent = msg; setTimeout(function(){ btn.textContent = 'SHARE MY SCORE'; }, 1800); }
+  try {
+    if (navigator.share) { navigator.share({ title:'Nawab Scooter', text:text, url:url }).catch(function(){}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text + ' ' + url).then(function(){ done('COPIED!'); }, function(){ done(url); });
+      return;
+    }
+  } catch (e) {}
+  done(url);
 });
 document.getElementById('btnStart').addEventListener('click', function(){
   startRun();
@@ -1831,8 +2032,14 @@ init();   // set up state before the first frame renders
 loadMissions();
 renderMissions();
 renderShop();
-document.addEventListener('visibilitychange', function(){ if (document.hidden) saveGame(); });
-loop();
+document.addEventListener('visibilitychange', function(){ if (document.hidden) { saveGame(); pauseGame(); } });
+renderModes(); renderToggles();
+requestAnimationFrame(loop);
+
+// Installable app + offline play (only on the real website)
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /vercel\.app$|nawab/i.test(location.hostname)) {
+  try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {}
+}
 </script>
 </body>
 </html>
