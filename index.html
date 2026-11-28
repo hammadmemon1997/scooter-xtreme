@@ -26,7 +26,8 @@ html,body{width:100%;height:100%;background:radial-gradient(ellipse at 50% 30%,#
 body.touch #wrap{border-radius:0;box-shadow:none}
 #c{display:block;width:100%;height:100%}
 #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));pointer-events:none}
-.hc{background:rgba(8,12,32,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:3px 12px;text-align:center;min-width:72px}
+.hc.bump{transform:scale(1.14);border-color:rgba(253,224,71,.8)}
+.hc{transition:transform .12s,border-color .2s;background:rgba(8,12,32,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:3px 12px;text-align:center;min-width:72px}
 .hl{font-size:8px;letter-spacing:2px;color:rgba(255,255,255,.6);text-transform:uppercase}
 .hn{font-family:'Fredoka One',cursive,Arial;font-size:21px;color:#fff;line-height:1.2;text-shadow:0 2px 6px rgba(0,0,0,.4)}
 #trickEl{position:absolute;top:33%;left:50%;transform:translate(-50%,-50%) scale(0);font-family:'Fredoka One',cursive,Arial;font-size:24px;color:#fff;padding:7px 22px;border-radius:14px;pointer-events:none;transition:transform .2s,opacity .2s;opacity:0;white-space:nowrap;z-index:10;text-shadow:0 2px 0 rgba(0,0,0,.25)}
@@ -143,6 +144,11 @@ body.touch .tch{display:inline}
     <button class="btn" id="btnStart">RIDE!</button>
     <div class="mis" id="mStart"></div>
     <div class="shop" id="shop"></div>
+    <div class="setrow">
+      <button class="tog" data-set="lofi">LO-FI MUSIC</button>
+      <button class="tog" data-set="amb">AMBIENCE</button>
+      <button class="tog" data-set="rain">RAIN</button>
+    </div>
     <div class="grid2">
       <div class="tip"><div class="tipic">&#8592; &#8594;</div><div class="tiptx"><span class="kbd">Arrow keys or A / D</span><span class="tch">Swipe or tap &#9664; &#9654;</span> to switch lanes</div></div>
       <div class="tip"><div class="tipic">&#8593; JUMP</div><div class="tiptx"><span class="kbd">Space or &#8593;</span><span class="tch">Swipe up or tap &#9650;</span> to jump and flip</div></div>
@@ -178,9 +184,12 @@ body.touch .tch{display:inline}
     <div class="gt" style="font-size:44px">PAUSED</div>
     <button class="btn" id="btnResume">RESUME</button>
     <div class="setrow">
-      <button class="tog" id="tMusic">MUSIC</button>
-      <button class="tog" id="tSfx">SOUNDS</button>
-      <button class="tog" id="tVib">VIBRATION</button>
+      <button class="tog" id="tMusic" data-set="music">MUSIC</button>
+      <button class="tog" id="tLofi" data-set="lofi">LO-FI</button>
+      <button class="tog" id="tSfx" data-set="sfx">SOUNDS</button>
+      <button class="tog" id="tAmb" data-set="amb">AMBIENCE</button>
+      <button class="tog" id="tRain" data-set="rain">RAIN</button>
+      <button class="tog" id="tVib" data-set="vib">VIBRATION</button>
     </div>
     <button class="lnk" id="btnQuit">QUIT TO MENU</button>
   </div></div>
@@ -347,15 +356,17 @@ function tod(day, dusk, night) {
 var AC = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null, eng = null;
 var muted = false;
 try { muted = localStorage.getItem('nawabMute') === '1'; } catch (e) {}
-var SET = { music:true, sfx:true, vib:true };
+var SET = { music:true, sfx:true, vib:true, amb:true, rain:false, lofi:false };
 try {
   var _st = JSON.parse(localStorage.getItem('nawabSet') || 'null');
-  if (_st) { SET.music = _st.music !== false; SET.sfx = _st.sfx !== false; SET.vib = _st.vib !== false; }
+  if (_st) { SET.music = _st.music !== false; SET.sfx = _st.sfx !== false; SET.vib = _st.vib !== false;
+    SET.amb = _st.amb !== false; SET.rain = _st.rain === true; SET.lofi = _st.lofi === true; }
 } catch (e) {}
 function saveSet() { try { localStorage.setItem('nawabSet', JSON.stringify(SET)); } catch (e) {} }
 function applySet() {
   if (sfxBus) sfxBus.gain.setTargetAtTime(SET.sfx ? 0.8 : 0, AC.currentTime, 0.02);
   if (musicBus) musicBus.gain.setTargetAtTime(SET.music ? 0.35 : 0, AC.currentTime, 0.02);
+  if (ambBus) ambBus.gain.setTargetAtTime(SET.amb ? 0.7 : 0, AC.currentTime, 0.05);
 }
 function buzz(ms) { if (!SET.vib) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 function audioInit() {
@@ -375,6 +386,42 @@ function audioInit() {
   g.gain.value = 0;
   o.connect(f); f.connect(g); g.connect(sfxBus); o.start();
   eng = { o:o, f:f, g:g };
+  ambBus = AC.createGain(); ambBus.gain.value = SET.amb ? 0.7 : 0; ambBus.connect(master);
+  windN = loopNoise('lowpass', 380, ambBus);
+  rainN = loopNoise('highpass', 1400, ambBus);
+  rainLow = loopNoise('lowpass', 700, ambBus);
+}
+function loopNoise(type, freq, bus) {
+  var s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  var f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+  var g = AC.createGain(); g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(bus); s.start();
+  return { s:s, f:f, g:g };
+}
+// ── Ambience: wind that follows your speed, birds by day, crickets at night, rain ──
+var ambBus = null, windN = null, rainN = null, rainLow = null, nextBird = 0, nextCricket = 0;
+function ambTick() {
+  if (!AC || !windN) return;
+  var t = AC.currentTime, live = (STATE === 'play' && !paused) || STATE === 'start';
+  var sp = STATE === 'play' ? speed : 0.008;
+  var wv = live ? (0.045 + sp * 2.2) * (0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.11 + 1)) : 0;
+  windN.g.gain.setTargetAtTime(wv, t, 0.25);
+  windN.f.frequency.setTargetAtTime(260 + sp * 9000, t, 0.3);
+  var rv = live && SET.rain ? 1 : 0;
+  rainN.g.gain.setTargetAtTime(rv * 0.075, t, 0.4);
+  rainLow.g.gain.setTargetAtTime(rv * 0.06, t, 0.4);
+  if (!live || !SET.amb) return;
+  if (SET.rain && Math.random() < 0.18) noise(0.02, 0.035 + Math.random() * 0.04, 'bandpass', 1800 + Math.random() * 3000, Math.random() * 0.05, ambBus);
+  var day = 1 - nightAmt;
+  if (day > 0.35 && !SET.rain && t > nextBird) {
+    var f0 = 2400 + Math.random() * 1400, n = 2 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < n; i++) tone(f0 * (1 + i * 0.06), 0.07, 'sine', 0.022 * day, f0 * (1.25 + i * 0.05), i * 0.1, ambBus);
+    nextBird = t + 2.5 + Math.random() * 4.5;
+  }
+  if (nightAmt > 0.3 && t > nextCricket) {
+    for (var k = 0; k < 3; k++) tone(4300 + Math.random() * 300, 0.03, 'sine', 0.014 * nightAmt, 0, k * 0.055, ambBus);
+    nextCricket = t + 0.55 + Math.random() * 0.9;
+  }
 }
 function tone(freq, dur, type, vol, slide, delay, bus) {
   if (!AC) return;
@@ -428,7 +475,7 @@ function engineUpdate() {
 var musicOn = false, mStep = 0, mNext = 0, BPM = 116;
 var PROG = [[45, 0], [41, 1], [48, 1], [43, 1]]; // root midi, 0 = minor, 1 = major
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-function musicStart() { if (!AC) return; BPM = MODE === 'zen' ? 84 : 116; musicOn = true; mStep = 0; mNext = AC.currentTime + 0.08; }
+function musicStart() { if (!AC) return; BPM = useLofi() ? 76 : 116; musicOn = true; mStep = 0; mNext = AC.currentTime + 0.08; }
 function musicStop() { musicOn = false; }
 function musicTick() {
   if (!AC || !musicOn) return;
@@ -439,17 +486,25 @@ function musicTick() {
     mNext += sp; mStep = (mStep + 1) % 64;
   }
 }
+// Lo-fi: lazy swung beat, soft 7th chords, warm bass, a sleepy melody and vinyl crackle
+var LOFI = [ { n:[57, 60, 64, 67], b:45 }, { n:[53, 57, 60, 64], b:41 }, { n:[52, 55, 59, 62], b:40 }, { n:[55, 59, 62, 65], b:43 } ];
+var LOFI_MEL = [76,0,0,74,0,72,0,0, 69,0,0,0,72,0,74,0, 72,0,0,69,0,67,0,0, 69,0,0,0,0,0,0,0];
+function useLofi() { return MODE === 'zen' || SET.lofi; }
+function playLofi(s, dl) {
+  var ch = LOFI[Math.floor(s / 16)], st = s % 16;
+  if (st % 2 === 1) dl += 0.045;                                    // swing
+  if (st === 0 || st === 7 || st === 10) tone(105, 0.25, 'sine', st === 0 ? 0.42 : 0.28, 40, dl, musicBus);
+  if (st === 4 || st === 12) noise(0.2, 0.1, 'bandpass', 1400, dl, musicBus);
+  if (st % 2 === 0) noise(0.035, st % 4 === 0 ? 0.04 : 0.025, 'highpass', 8000, dl, musicBus);
+  if (st === 0) ch.n.forEach(function(m, i){ tone(mf(m), 3.1, 'triangle', 0.028, 0, dl + i * 0.03, musicBus); });
+  if (st === 0 || st === 8) tone(mf(ch.b), 0.8, 'sine', 0.22, 0, dl, musicBus);
+  var mel = LOFI_MEL[s % 32];
+  if (mel) tone(mf(mel), 0.5, 'sine', 0.045, 0, dl, musicBus);
+  if (Math.random() < 0.3) noise(0.006, 0.05, 'highpass', 4000, dl + Math.random() * 0.1, musicBus);
+}
 function playStep(s, dl) {
+  if (useLofi()) { playLofi(s, dl); return; }
   var ch = PROG[Math.floor(s / 16)], r = ch[0], st = s % 16;
-  var iv0 = ch[1] ? [0, 4, 7, 12] : [0, 3, 7, 12];
-  if (MODE === 'zen') {
-    // calm version: soft pad chords, gentle bass and a slow sparkle melody
-    if (st === 0) iv0.slice(0, 3).forEach(function(v){ tone(mf(r + 12 + v), 1.9, 'triangle', 0.05, 0, dl, musicBus); });
-    if (st === 0 || st === 8) tone(mf(r), 0.9, 'sine', 0.2, 0, dl, musicBus);
-    if (st % 4 === 2) tone(mf(r + 24 + iv0[(s >> 2) % 4]), 0.5, 'sine', 0.045, 0, dl, musicBus);
-    if (st === 12) noise(0.6, 0.025, 'bandpass', 900, dl, musicBus);
-    return;
-  }
   if (st % 4 === 0) tone(150, 0.16, 'sine', 0.5, 45, dl, musicBus);
   if (st % 4 === 2) noise(0.05, 0.12, 'highpass', 7000, dl, musicBus);
   if (st === 4 || st === 12) noise(0.14, 0.22, 'bandpass', 1800, dl, musicBus);
@@ -572,7 +627,7 @@ var COMBO_T = 200;
 function bump(n) {
   var before = comboMult();
   combo += n; comboT = COMBO_T;
-  if (comboMult() > before) { sfx('combo'); popup(lx(curLT,0), GROUND_Y - 110, 'COMBO x' + comboMult() + '!', '#fde047'); }
+  if (comboMult() > before) { sfx('combo'); pulseEdge('253,224,71'); popup(lx(curLT,0), GROUND_Y - 110, 'COMBO x' + comboMult() + '!', '#fde047'); }
   updCombo();
 }
 function updCombo() {
@@ -602,6 +657,7 @@ function init() {
   for (var z = -0.1; z < 1; z += 0.09) spawnScenery(z);
   document.getElementById('trickEl').classList.remove('on');
   bQueue = []; bShownAt = -999;
+  flyers = []; ripples = []; slowT = 0; timeScale = 1; edgeGlow = 0;
   updHUD(); updPills(); updCombo(); updHearts();
 }
 
@@ -944,6 +1000,8 @@ function update() {
         if (n >= 1) {
           flips += n;
           bump(3 * n);
+          ripple(lx(curLT,0), GROUND_Y + 6, TRICK_COLS[Math.min(n-1,3)]);
+          if (n >= 2) slowT = 22;
           gainPop(n * 90, lx(curLT,0), GROUND_Y-60, TRICK_COLS[Math.min(n-1,3)]);
           showTrick(n);
           sfx('trick');
@@ -1053,16 +1111,20 @@ function update() {
         popup(px, py2-22, 'BOOST!', '#c084fc');
         sfx('nitro');
       } else if (c.type === 'heart') {
+        ripple(lx(curLT,0), GROUND_Y + 4, '#fb7185'); pulseEdge('251,113,133');
         if (hearts < maxHearts) { hearts++; updHearts(hearts - 1); popup(px, py2-22, '+1 \u2665', '#fb7185'); }
         else { addScore(50); popup(px, py2-22, '+50', '#fb7185'); }
         bump(2); sfx('power'); buzz(20);
       } else if (PW[c.type]) {
         activatePower(c.type, px, py2);
+        ripple(lx(curLT,0), GROUND_Y + 4, c.col); pulseEdge(rgbStr(hexRGB(c.col)).slice(5, -3));
       } else {
         coins += c.val;
         SAVE.bank += c.val;
         bump(c.type === 'gem' ? 2 : 1);
         gainPop(c.val * 15, px, py2-22, c.col);
+        flyCoin(px, py2, c.col); if (c.val > 1) { flyCoin(px - 6, py2, c.col); flyCoin(px + 6, py2, c.col); }
+        ripple(lx(curLT,0), GROUND_Y + 4, c.col);
         sfx(c.type === 'gem' ? 'gem' : 'coin');
       }
     }
@@ -1455,7 +1517,7 @@ function drawCollectible(c) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.beginPath(); ctx.ellipse(sx, y, 7*sc, 2.5*sc, 0, 0, Math.PI*2); ctx.fill();
   ctx.save(); ctx.translate(sx, y + bob - 16*sc);
-  glowHex(0, PW[c.type] ? -4*sc : 0, (PW[c.type] ? 26 : 17) * sc, c.col, 0.55);
+  glowHex(0, PW[c.type] ? -4*sc : 0, (PW[c.type] ? 26 : 17) * sc, c.col, 0.42 + 0.2 * Math.sin(frame * 0.1 + c.lt * 7 + c.z * 9));
 
   if (c.type === 'gem') {
     var gs = 11*sc;
@@ -1522,6 +1584,9 @@ function drawCollectible(c) {
     circle(0, 0, 9*sc, '#d97706');
     circle(0, 0, 7*sc, '#fcd34d');
     circle(-2*sc, -2*sc, 2.5*sc, 'rgba(255,255,255,0.7)');
+    ctx.restore(); ctx.save(); ctx.translate(sx, y + bob - 16*sc);   // undo the coin's spin squash for the glint
+    var gl = (frame + Math.floor(c.lt * 97 + c.z * 53)) % 46;
+    if (gl < 10 && sc > 0.3) sparkle(6*sc, -6*sc, 5 * sc * Math.sin(gl / 10 * Math.PI), 0.95);
   }
   ctx.restore();
 }
@@ -1782,10 +1847,110 @@ function drawEffects() {
   ctx.restore();
 }
 
+// ── Satisfying extras: coins fly to the counter, ripples, rain, slow motion ────
+var flyers = [], ripples = [], drops = [], edgeGlow = 0, edgeCol = '253,224,71';
+var timeScale = 1, slowT = 0, camRoll = 0, camZoom = 1.03;
+for (var _d = 0; _d < 90; _d++) drops.push({ x: Math.random() * (W + 60), y: Math.random() * 900, l: 10 + Math.random() * 14, v: 9 + Math.random() * 6 });
+function coinTarget() {
+  var hc = document.getElementById('hC').parentNode.getBoundingClientRect(), wr = wrapEl.getBoundingClientRect();
+  var k = W / Math.max(1, wr.width);
+  return { x: (hc.left - wr.left + hc.width / 2) * k, y: (hc.top - wr.top + hc.height / 2) * k };
+}
+function flyCoin(x, y, col) {
+  if (flyers.length > 24) return;
+  // convert from the zoomed world view to screen space
+  var sx = W / 2 + (x - W / 2) * camZoom, sy = H * 0.72 + (y - H * 0.72) * camZoom;
+  flyers.push({ x0: sx, y0: sy, t: 0, col: col, c1x: sx + rnd(-60, 60), c1y: sy - rnd(80, 160) });
+}
+function ripple(x, y, col) { ripples.push({ x: x, y: y, r: 8, a: 0.9, col: col }); if (ripples.length > 12) ripples.shift(); }
+function pulseEdge(rgb) { edgeGlow = 1; edgeCol = rgb; }
+function fxTick() {
+  var tg = null;
+  for (var i = flyers.length - 1; i >= 0; i--) {
+    var f = flyers[i];
+    f.t += 0.035;
+    if (f.t >= 1) {
+      flyers.splice(i, 1);
+      var box = document.getElementById('hC').parentNode;
+      box.classList.add('bump');
+      setTimeout(function(){ box.classList.remove('bump'); }, 120);
+    }
+  }
+  for (var j = ripples.length - 1; j >= 0; j--) { ripples[j].r += 2.6; ripples[j].a -= 0.03; if (ripples[j].a <= 0) ripples.splice(j, 1); }
+  if (SET.rain) for (var k = 0; k < drops.length; k++) {
+    var d = drops[k]; d.y += d.v; d.x -= d.v * 0.18;
+    if (d.y > H + 20) { d.y = -20 - Math.random() * 60; d.x = Math.random() * (W + 60); }
+    if (d.x < -20) d.x += W + 60;
+  }
+  if (SET.rain && STATE === 'play' && frame % 3 === 0) {
+    var zz = rnd(0, 0.5);
+    particles.push({ x: lx(rnd(-0.05, 1.05), zz), y: zY(zz), vx: 0, vy: -0.6, col: 'rgba(210,225,255,0.55)', r: 1.6 * zSc(zz) + 0.6, life: 0.6, d: 0.06 });
+  }
+  edgeGlow = Math.max(0, edgeGlow - 0.03);
+  if (slowT > 0) slowT--;
+}
+function slowTarget() {
+  var t = 1;
+  if (STATE === 'play' && !grounded) {
+    for (var i = 0; i < obstacles.length; i++) {
+      var o = obstacles[i];
+      if (o.z < 0.12 && o.z > -0.06 && Math.abs(o.lt - curLT) < 0.12) { t = 0.35; break; }
+    }
+  }
+  if (slowT > 0) t = Math.min(t, 0.5);
+  if (STATE !== 'play' || paused) t = 1;
+  return t;
+}
+function bez(a, b, c, t) { var u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c; }
+function drawFlyers() {
+  if (!flyers.length) return;
+  var tg = coinTarget();
+  for (var i = 0; i < flyers.length; i++) {
+    var f = flyers[i], e = f.t * f.t * (3 - 2 * f.t);
+    var x = bez(f.x0, f.c1x, tg.x, e), y = bez(f.y0, f.c1y, tg.y, e);
+    var r = 5.5 - 2 * e;
+    glowHex(x, y, r * 3.2, f.col, 0.7);
+    circle(x, y, r, '#d97706'); circle(x, y, r * 0.75, f.col);
+  }
+}
+function drawRipples() {
+  for (var i = 0; i < ripples.length; i++) {
+    var rp = ripples[i];
+    ctx.strokeStyle = rgbStr(hexRGB(rp.col), rp.a);
+    ctx.lineWidth = 3 * rp.a + 0.5;
+    ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+function drawRain() {
+  if (!SET.rain) return;
+  ctx.fillStyle = 'rgba(40,52,78,' + (0.2 - nightAmt * 0.08) + ')';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(205,220,255,0.38)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (var i = 0; i < drops.length; i++) {
+    var d = drops[i];
+    ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.18, d.y - d.l);
+  }
+  ctx.stroke();
+}
+function sparkle(x, y, r, a) {
+  ctx.fillStyle = 'rgba(255,255,255,' + a + ')';
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+}
+
 // ── Render ────────────────────────────────────────────────────────────────────
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1026'; ctx.fillRect(0, 0, W, H);
+  // smooth camera: gentle roll into lane changes, slight zoom on boost and in slow motion
+  var rollT = STATE === 'play' ? clamp((tarLT - curLT) * -0.06, -0.022, 0.022) : 0;
+  camRoll += (rollT - camRoll) * 0.08;
+  var zoomT = 1.03 + (STATE === 'play' ? boost * 2.5 + (1 - timeScale) * 0.06 : 0);
+  camZoom += (zoomT - camZoom) * 0.06;
+  ctx.translate(W / 2, H * 0.72); ctx.rotate(camRoll); ctx.scale(camZoom, camZoom); ctx.translate(-W / 2, -H * 0.72);
   if (shake > 0) { ctx.translate(rnd(-shake, shake) * 0.5, rnd(-shake, shake) * 0.5); shake *= 0.9; if (shake < 0.3) shake = 0; }
   drawSky();
   drawRoad();
@@ -1808,13 +1973,26 @@ function render() {
   if (!playerDrawn) drawPlayer();
 
   drawNight();
+  drawRipples();
   drawAura();
   drawSpeedLines();
   drawWheelieMeter();
   drawEffects();
+  drawRain();
 
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawFlyers();
   ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
+  if (timeScale < 0.95) {   // slow motion: cinematic letterbox + darker edges
+    var sm = (1 - timeScale) / 0.65;
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * sm) + ')';
+    ctx.fillRect(0, 0, W, 26 * sm); ctx.fillRect(0, H - 26 * sm, W, 26 * sm);
+  }
+  if (edgeGlow > 0) {
+    var eg = ctx.createRadialGradient(W/2, H/2, H * 0.35, W/2, H/2, H * 0.8);
+    eg.addColorStop(0, 'rgba(' + edgeCol + ',0)'); eg.addColorStop(1, 'rgba(' + edgeCol + ',' + (0.35 * edgeGlow) + ')');
+    ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H);
+  }
   if (hitFlash > 0) {
     ctx.fillStyle = 'rgba(255,40,40,' + hitFlash*0.012 + ')';
     ctx.fillRect(0, 0, W, H);
@@ -1870,16 +2048,19 @@ function loop(ts) {
   if (!lastT) lastT = ts;
   var dt = ts - lastT; lastT = ts;
   if (dt > 200) dt = STEP;          // returning from another tab: don't fast-forward
-  acc += dt;
+  timeScale += (slowTarget() - timeScale) * 0.12;
+  acc += dt * timeScale;
   var steps = 0;
   while (acc >= STEP - 1.5 && steps < 4) { tick(); acc -= STEP; steps++; }
   if (acc < -STEP) acc = 0;
   if (steps === 4) acc = 0;
   if (steps > 0) { engineUpdate(); hudTick(false); render(); }
   musicTick();
+  ambTick();
 }
 function tick() {
   if (paused) return;
+  fxTick();
   if (STATE === 'play') update();
   else { // keep effects alive on the menus
     particles = particles.filter(function(p){ return p.life > 0; });
@@ -1917,10 +2098,10 @@ function quitToMenu() {
   document.getElementById('sStart').classList.remove('off');
 }
 function renderToggles() {
-  [['tMusic', 'music'], ['tSfx', 'sfx'], ['tVib', 'vib']].forEach(function(t) {
-    var el = document.getElementById(t[0]);
-    if (SET[t[1]]) el.classList.remove('offt'); else el.classList.add('offt');
-  });
+  var els = document.querySelectorAll('[data-set]');
+  for (var i = 0; i < els.length; i++) {
+    if (SET[els[i].getAttribute('data-set')]) els[i].classList.remove('offt'); else els[i].classList.add('offt');
+  }
 }
 function renderModes() {
   document.getElementById('modeArcade').className = 'mode' + (MODE === 'arcade' ? ' on' : '');
@@ -2063,10 +2244,13 @@ document.getElementById('btnResume').addEventListener('click', resumeGame);
 document.getElementById('btnQuit').addEventListener('click', quitToMenu);
 document.getElementById('modeArcade').addEventListener('click', function(){ setMode('arcade'); });
 document.getElementById('modeZen').addEventListener('click', function(){ setMode('zen'); });
-[['tMusic', 'music'], ['tSfx', 'sfx'], ['tVib', 'vib']].forEach(function(t) {
-  document.getElementById(t[0]).addEventListener('click', function(){
-    SET[t[1]] = !SET[t[1]]; saveSet(); audioInit(); applySet(); renderToggles();
-    if (t[1] === 'vib' && SET.vib) buzz(30);
+Array.prototype.forEach.call(document.querySelectorAll('[data-set]'), function(el) {
+  el.addEventListener('click', function(){
+    var k = el.getAttribute('data-set');
+    SET[k] = !SET[k]; saveSet(); audioInit(); applySet(); renderToggles();
+    if (k === 'vib' && SET.vib) buzz(30);
+    if (k === 'lofi' && musicOn) musicStart();   // switch music style straight away
+    el.blur();
   });
 });
 document.getElementById('btnShare').addEventListener('click', function(){
