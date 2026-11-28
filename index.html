@@ -1596,113 +1596,182 @@ function drawPlayer() {
   // Rider seen from behind, riding straight down the road
   var sx = lx(curLT, 0);
   var sy = GROUND_Y + pY;
+  var OL = 'rgba(15,23,42,0.55)';          // soft cartoon outline
   ctx.save(); ctx.translate(sx, sy);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
   // Shadow stays on the ground
   var sh = clamp(1 + pY/160, 0.3, 1);
-  ctx.fillStyle = 'rgba(0,0,0,' + (0.32*sh) + ')';
-  ctx.beginPath(); ctx.ellipse(0, 6 - pY, 22*sh, 7*sh, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.34*sh) + ')';
+  ctx.beginPath(); ctx.ellipse(0, 4 - pY, 26*sh, 7*sh, 0, 0, Math.PI*2); ctx.fill();
 
   if (invuln > 0 && invuln % 8 < 4) ctx.globalAlpha = 0.55;
   ctx.rotate(clamp((tarLT - curLT) * 1.2, -0.22, 0.22));   // lean into lane changes
   if (spinning) ctx.rotate(spinAng);                        // barrel-roll trick in the air
 
   var lift = clamp(wAng / W_MAX, 0, 1);    // wheelie: the front end rises
-  var up = lift * 34;                       // how far the front is raised (px)
-  var bob = (grounded && wAng === 0) ? Math.sin(frame * 0.35) * 0.8 : 0;
+  var up = lift * 34;
+  var bob = (grounded && wAng === 0) ? Math.sin(frame * 0.35) * 0.9 : 0;
   var spin = travel * 160;
 
-  // Front wheel (far end, mostly hidden behind the deck; visible in the air during a wheelie)
-  var fwy = -50 - up;
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath(); ctx.roundRect(-4, fwy - 8, 8, 16, 3); ctx.fill();
+  // ── Scooter ──
+  var dTop = -52 - up;                      // far end of the deck
+  // front wheel (far away, peeking out; in the air during a wheelie)
+  ctx.fillStyle = '#111827';
+  ctx.beginPath(); ctx.roundRect(-5, dTop - 2, 10, 15 - Math.min(6, up * 0.2), 4); ctx.fill();
 
-  // Deck, going away from the camera (foreshortened)
-  var dTop = -50 - up;
-  var dg = ctx.createLinearGradient(0, -8, 0, dTop);
-  dg.addColorStop(0, '#b91c1c'); dg.addColorStop(1, '#f87171');
+  // stem: thick brushed metal with a folding clamp
+  var barY = -84 - up * 0.9;
+  var sg = ctx.createLinearGradient(-4, 0, 4, 0);
+  sg.addColorStop(0, '#94a3b8'); sg.addColorStop(0.5, '#f1f5f9'); sg.addColorStop(1, '#64748b');
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.roundRect(-3.5, barY, 7, dTop - barY + 4, 3); ctx.fill();
+  ctx.fillStyle = '#1f2937';
+  ctx.beginPath(); ctx.roundRect(-5.5, dTop - 12, 11, 8, 2); ctx.fill();       // clamp
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(-5.5, dTop - 9, 11, 2);
+
+  // mirrors on little stalks
+  ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-22, barY); ctx.lineTo(-31, barY - 13); ctx.moveTo(22, barY); ctx.lineTo(31, barY - 13); ctx.stroke();
+  [-31, 31].forEach(function(mx) {
+    circle(mx, barY - 15, 5, '#1f2937');
+    var mg = ctx.createLinearGradient(mx - 4, barY - 19, mx + 4, barY - 11);
+    mg.addColorStop(0, '#e0f2fe'); mg.addColorStop(1, '#7dd3fc');
+    circle(mx, barY - 15, 3.6, mg);
+  });
+
+  // T-bar handlebar
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-27, barY); ctx.lineTo(27, barY); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-27, barY + 2.6); ctx.lineTo(27, barY + 2.6); ctx.stroke();
+  // brake levers
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-18, barY + 2); ctx.lineTo(-24, barY + 7); ctx.moveTo(18, barY + 2); ctx.lineTo(24, barY + 7); ctx.stroke();
+  // headlight glow (night) shines forward past the stem
+  if (nightAmt > 0.3) glow(0, barY + 4, 18, 'rgba(255,250,220,' + (0.55 * nightAmt) + ')');
+
+  // deck: grip tape on top, orange side rails, thick body
+  var dg = ctx.createLinearGradient(0, -14, 0, dTop);
+  dg.addColorStop(0, '#1f2937'); dg.addColorStop(1, '#374151');
   ctx.fillStyle = dg;
-  ctx.beginPath();
-  ctx.moveTo(-10, -12); ctx.lineTo(10, -12); ctx.lineTo(7, dTop); ctx.lineTo(-7, dTop); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  for (var gy = -18; gy > dTop + 4; gy -= 6) ctx.fillRect(-7, gy, 14, 2);
-  // deck side edge
-  ctx.fillStyle = '#7f1d1d';
-  ctx.fillRect(-10, -12, 20, 4);
+  ctx.beginPath(); ctx.moveTo(-14, -16); ctx.lineTo(14, -16); ctx.lineTo(9, dTop); ctx.lineTo(-9, dTop); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';          // grip-tape speckle
+  for (var gy = -20; gy > dTop + 3; gy -= 5) { var w = 10 - (gy + 16) / (dTop + 16) * 3; ctx.fillRect(-w * 0.8, gy, w * 1.6, 1.2); }
+  ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2.4;  // side rails
+  ctx.beginPath(); ctx.moveTo(-14, -16); ctx.lineTo(-9, dTop); ctx.moveTo(14, -16); ctx.lineTo(9, dTop); ctx.stroke();
+  // rear face of the deck
+  var rf = ctx.createLinearGradient(0, -17, 0, -9);
+  rf.addColorStop(0, '#fb923c'); rf.addColorStop(1, '#c2410c');
+  ctx.fillStyle = rf;
+  ctx.beginPath(); ctx.roundRect(-15, -17, 30, 7, 3); ctx.fill();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
 
-  // Rear wheel (closest to us) with a spinning tread
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath(); ctx.roundRect(-6, -20, 12, 26, 5); ctx.fill();
-  ctx.fillStyle = '#334155';
-  var tr = (spin * 6) % 6;
-  for (var ty = -18 + tr; ty < 4; ty += 6) ctx.fillRect(-4, ty, 8, 2);
-  // rear mudguard + brake light
-  ctx.fillStyle = '#b91c1c';
-  ctx.beginPath(); ctx.roundRect(-8, -25, 16, 6, 3); ctx.fill();
-  circle(0, -22, 2.2, nightAmt > 0.3 ? '#ff6b6b' : '#fca5a5');
-  if (nightAmt > 0.3) glow(0, -22, 10, 'rgba(255,80,80,' + (0.6 * nightAmt) + ')');
+  // rear wheel: chunky tyre with moving tread
+  var wg = ctx.createLinearGradient(-9, 0, 9, 0);
+  wg.addColorStop(0, '#0b1220'); wg.addColorStop(0.45, '#334155'); wg.addColorStop(1, '#0b1220');
+  ctx.fillStyle = wg;
+  ctx.beginPath(); ctx.roundRect(-8.5, -24, 17, 26, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(148,163,184,0.45)';
+  var tr = (spin * 5) % 6;
+  for (var ty = -22 + tr; ty < 0; ty += 6) {
+    ctx.beginPath(); ctx.moveTo(-5, ty); ctx.lineTo(0, ty + 2.5); ctx.lineTo(5, ty); ctx.lineTo(5, ty + 1.5); ctx.lineTo(0, ty + 4); ctx.lineTo(-5, ty + 1.5); ctx.closePath(); ctx.fill();
+  }
+  // curved mudguard with a tail-light bar
+  var fg = ctx.createLinearGradient(0, -34, 0, -22);
+  fg.addColorStop(0, '#fdba74'); fg.addColorStop(1, '#ea580c');
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.moveTo(-11, -20); ctx.quadraticCurveTo(-11, -33, 0, -33); ctx.quadraticCurveTo(11, -33, 11, -20);
+  ctx.lineTo(8, -20); ctx.quadraticCurveTo(8, -29, 0, -29); ctx.quadraticCurveTo(-8, -29, -8, -20); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = nightAmt > 0.3 ? '#ff4d4d' : '#ef4444';
+  ctx.beginPath(); ctx.roundRect(-5, -32, 10, 2.6, 1.3); ctx.fill();
+  if (nightAmt > 0.3) glow(0, -31, 13, 'rgba(255,70,70,' + (0.7 * nightAmt) + ')');
 
-  // Stem rising from the front of the deck to the handlebar
-  var barY = -98 - up * 0.9;
-  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, dTop); ctx.lineTo(0, barY); ctx.stroke();
-  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(1.5, dTop - 2); ctx.lineTo(1.5, barY + 2); ctx.stroke();
-
+  // ── Rider ──
   ctx.translate(0, bob);
-  // Rider body leans back a little in a wheelie
-  var lean = lift * 8;
+  var lean = lift * 8;                      // leans back in a wheelie
 
-  // Legs standing on the deck
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath(); ctx.roundRect(-11, -58 + lean, 8, 40 - lean, 3); ctx.fill();
-  ctx.beginPath(); ctx.roundRect(3, -58 + lean, 8, 40 - lean, 3); ctx.fill();
-  // Shoes (heels toward us)
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.roundRect(-12, -20, 10, 7, 3); ctx.fill();
-  ctx.beginPath(); ctx.roundRect(2, -20, 10, 7, 3); ctx.fill();
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(-12, -15, 10, 2); ctx.fillRect(2, -15, 10, 2);
+  // legs (jeans) standing on the deck
+  [-1, 1].forEach(function(sd) {
+    var jg = ctx.createLinearGradient(sd * 3, 0, sd * 13, 0);
+    jg.addColorStop(0, '#1e3a8a'); jg.addColorStop(1, '#172554');
+    ctx.fillStyle = jg;
+    ctx.beginPath();
+    ctx.moveTo(sd * 2.5, -64 + lean); ctx.lineTo(sd * 13, -64 + lean);
+    ctx.lineTo(sd * 11.5, -26); ctx.lineTo(sd * 3.5, -26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = 'rgba(147,197,253,0.25)'; ctx.lineWidth = 1;          // seam
+    ctx.beginPath(); ctx.moveTo(sd * 7.8, -62 + lean); ctx.lineTo(sd * 7.5, -28); ctx.stroke();
+  });
+  // chunky trainers (heels toward us)
+  [-1, 1].forEach(function(sd) {
+    var x0 = sd > 0 ? 2 : -14;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(x0, -28, 12, 9, 4); ctx.fill();
+    ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(x0 + 1, -22, 10, 3);           // sole
+    ctx.fillStyle = '#f97316'; ctx.fillRect(x0 + 3, -27, 6, 2.2);          // heel tab
+  });
 
-  // Handlebar (behind the rider's hands)
-  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4.5;
-  ctx.beginPath(); ctx.moveTo(-24, barY); ctx.lineTo(24, barY); ctx.stroke();
-  circle(-24, barY, 4.5, '#111827'); circle(24, barY, 4.5, '#111827');
-  // headlamp glow at the front (night)
-  if (nightAmt > 0.3) glow(0, barY + 8, 14, 'rgba(255,250,220,' + (0.5 * nightAmt) + ')');
-
-  // Hoodie (back view)
-  var tTop = -96 + lean, tBot = -54 + lean;
-  var tg = ctx.createLinearGradient(-14, tTop, 14, tBot);
+  // hoodie torso
+  var tTop = -100 + lean, tBot = -60 + lean;
+  var tg = ctx.createLinearGradient(-16, tTop, 16, tBot);
   tg.addColorStop(0, '#3b82f6'); tg.addColorStop(1, '#1d4ed8');
   ctx.fillStyle = tg;
-  ctx.beginPath(); ctx.roundRect(-14, tTop, 28, tBot - tTop, 9); ctx.fill();
-  // hood + stripe + number on the back
-  ctx.fillStyle = '#1e40af';
-  ctx.beginPath(); ctx.roundRect(-9, tTop - 2, 18, 9, 4); ctx.fill();
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillRect(-14, tTop + 20, 28, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('7', 0, tTop + 31);
+  ctx.beginPath();
+  ctx.moveTo(-12, tBot); ctx.lineTo(12, tBot);
+  ctx.quadraticCurveTo(17, tBot - 18, 16, tTop + 8);
+  ctx.quadraticCurveTo(15, tTop, 6, tTop);
+  ctx.lineTo(-6, tTop);
+  ctx.quadraticCurveTo(-15, tTop, -16, tTop + 8);
+  ctx.quadraticCurveTo(-17, tBot - 18, -12, tBot);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#1e40af';                                    // hoodie waistband
+  ctx.beginPath(); ctx.roundRect(-12.5, tBot - 4, 25, 4.5, 2); ctx.fill();
 
-  // Arms reaching forward to the grips
-  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-11, tTop + 7); ctx.lineTo(-22, barY + 3); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(11, tTop + 7); ctx.lineTo(22, barY + 3); ctx.stroke();
-  circle(-22, barY + 2, 3.6, '#e9b884'); circle(22, barY + 2, 3.6, '#e9b884');
+  // arms in sleeves reaching to the grips
+  [-1, 1].forEach(function(sd) {
+    ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 8.5;
+    ctx.beginPath(); ctx.moveTo(sd * 13, tTop + 7); ctx.quadraticCurveTo(sd * 24, tTop + 9, sd * 25, barY + 3); ctx.stroke();
+    ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(sd * 13.5, tTop + 6); ctx.quadraticCurveTo(sd * 23, tTop + 8, sd * 24, barY + 5); ctx.stroke();
+    circle(sd * 25, barY + 1, 4.6, '#111827');                 // gloves on the grips
+  });
 
-  // Head: back of the helmet
-  var hy = tTop - 11;
-  circle(0, hy + 9, 5, '#e9b884');                 // neck
-  var hg = ctx.createLinearGradient(-13, hy - 13, 13, hy + 10);
-  hg.addColorStop(0, '#fca5a5'); hg.addColorStop(0.45, '#dc2626'); hg.addColorStop(1, '#991b1b');
+  // backpack with straps
+  ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-8, tTop + 1); ctx.lineTo(-9, tTop + 10); ctx.moveTo(8, tTop + 1); ctx.lineTo(9, tTop + 10); ctx.stroke();
+  var bg = ctx.createLinearGradient(0, tTop + 6, 0, tTop + 34);
+  bg.addColorStop(0, '#fb923c'); bg.addColorStop(1, '#ea580c');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.roundRect(-11, tTop + 6, 22, 28, 7); ctx.fill();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#c2410c';
+  ctx.beginPath(); ctx.roundRect(-7.5, tTop + 19, 15, 11, 4); ctx.fill();   // front pocket
+  ctx.fillStyle = '#fde68a'; ctx.fillRect(-5, tTop + 21, 10, 1.6);         // zip
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = 'bold 8px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('7', 0, tTop + 13);
+
+  // head: neck + glossy helmet with vents and stripe
+  var hy = tTop - 12;
+  circle(0, hy + 10, 5.2, '#d9a273');
+  var hg = ctx.createRadialGradient(-5, hy - 7, 2, 0, hy, 16);
+  hg.addColorStop(0, '#fecaca'); hg.addColorStop(0.35, '#ef4444'); hg.addColorStop(1, '#991b1b');
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.arc(0, hy, 13, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(-2, hy - 13, 4, 24);                 // racing stripe front-to-back
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.beginPath(); ctx.ellipse(-5, hy - 6, 4, 2.4, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, hy, 14.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.roundRect(-2.4, hy - 14.3, 4.8, 26, 2.4); ctx.fill();      // racing stripe
+  ctx.fillStyle = 'rgba(15,23,42,0.6)';
+  [[-8, -4], [8, -4], [-7, 3], [7, 3]].forEach(function(v){ ctx.beginPath(); ctx.ellipse(v[0], hy + v[1], 1.8, 3.2, v[0] < 0 ? 0.35 : -0.35, 0, Math.PI*2); ctx.fill(); });
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.ellipse(-6, hy - 7, 4.5, 2.6, -0.7, 0, Math.PI * 2); ctx.fill();   // shine
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.2;                                     // chin strap
+  ctx.beginPath(); ctx.moveTo(-10, hy + 9); ctx.quadraticCurveTo(0, hy + 15, 10, hy + 9); ctx.stroke();
 
   ctx.restore();
 }
