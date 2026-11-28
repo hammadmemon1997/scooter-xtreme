@@ -540,7 +540,7 @@ var combo, comboT, reviveCount, nextMile, bestBeaten, hearts, maxHearts;
 // Wheelie tuning (per frame @60fps)
 var W_LIFT = 0.004, W_GRAV = 0.0024, W_DAMP = 0.88;
 var W_ZONE_LO = 0.35, W_ZONE_HI = 0.8, W_MAX = 1.05; // radians
-var W_PIVOT = 16;              // rear wheel x (front wheel is at -16)
+var W_PIVOT = 0;               // rear wheel x (rider is seen from behind)
 
 // Power-ups
 var PW = {
@@ -902,7 +902,7 @@ function updateWheelie() {
     // sparks from the rear wheel
     if (frame % 2 === 0) {
       var rx = lx(curLT,0) + W_PIVOT;
-      particles.push({ x:rx, y:GROUND_Y+8, vx:rnd(0.5,3), vy:rnd(-2.5,-0.3),
+      particles.push({ x:rx + rnd(-4,4), y:GROUND_Y+4, vx:rnd(-1.5,1.5), vy:rnd(0.3,2),
         col: inZone ? '#4ade80' : '#fbbf24', r:rnd(1.5,3), life:1, d:0.06 });
     }
   }
@@ -1152,12 +1152,12 @@ function update() {
 
   // Nitro flame trail
   if (boost > 0.001 && frame % 2 === 0) {
-    particles.push({ x:lx(curLT,0) + 22 + rnd(-3,3), y:GROUND_Y + pY - 4, vx:rnd(1,2.5), vy:rnd(-0.6,0.6),
+    particles.push({ x:lx(curLT,0) + rnd(-5,5), y:GROUND_Y + pY - 10, vx:rnd(-0.6,0.6), vy:rnd(1,2.4),
       col: Math.random() < 0.5 ? '#c084fc' : '#f472b6', r:rnd(3,5), life:1, d:0.07 });
   }
   // Road dust behind the rear wheel
   if (grounded && wAng === 0 && frame % 5 === 0) {
-    particles.push({ x:lx(curLT,0) + 18, y:GROUND_Y + 8, vx:rnd(0.6,1.6), vy:rnd(-0.9,-0.3),
+    particles.push({ x:lx(curLT,0) + rnd(-6,6), y:GROUND_Y + 6, vx:rnd(-0.8,0.8), vy:rnd(-0.6,-0.1),
       col:'rgba(220,214,200,0.55)', r:rnd(2,3.5), life:0.7, d:0.035 });
   }
 
@@ -1593,104 +1593,116 @@ function drawCollectible(c) {
 
 // ── Drawing: rider ────────────────────────────────────────────────────────────
 function drawPlayer() {
+  // Rider seen from behind, riding straight down the road
   var sx = lx(curLT, 0);
   var sy = GROUND_Y + pY;
   ctx.save(); ctx.translate(sx, sy);
 
+  // Shadow stays on the ground
   var sh = clamp(1 + pY/160, 0.3, 1);
   ctx.fillStyle = 'rgba(0,0,0,' + (0.32*sh) + ')';
-  ctx.beginPath(); ctx.ellipse(0, 9 - pY, 30*sh, 8*sh, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 6 - pY, 22*sh, 7*sh, 0, 0, Math.PI*2); ctx.fill();
 
   if (invuln > 0 && invuln % 8 < 4) ctx.globalAlpha = 0.55;
-  ctx.rotate(clamp((tarLT - curLT) * 1.2, -0.25, 0.25));
-  if (spinning) ctx.rotate(spinAng);
-  if (wAng > 0) { ctx.translate(W_PIVOT, 0); ctx.rotate(wAng); ctx.translate(-W_PIVOT, 0); }
+  ctx.rotate(clamp((tarLT - curLT) * 1.2, -0.22, 0.22));   // lean into lane changes
+  if (spinning) ctx.rotate(spinAng);                        // barrel-roll trick in the air
 
-  // Wheels
-  var wrot = travel * 160 * (spinning ? 3 : 1);
-  [-16, 16].forEach(function(wx) {
-    circle(wx, 0, 10.5, '#0f172a');
-    circle(wx, 0, 7.5, '#334155');
-    ctx.save(); ctx.translate(wx, 0); ctx.rotate(wrot);
-    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.6;
-    for (var i = 0; i < 5; i++) {
-      var a = i * Math.PI * 2 / 5;
-      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*7, Math.sin(a)*7); ctx.stroke();
-    }
-    ctx.restore();
-    circle(wx, 0, 3, '#f59e0b');
-  });
+  var lift = clamp(wAng / W_MAX, 0, 1);    // wheelie: the front end rises
+  var up = lift * 34;                       // how far the front is raised (px)
+  var bob = (grounded && wAng === 0) ? Math.sin(frame * 0.35) * 0.8 : 0;
+  var spin = travel * 160;
 
-  // Small ride bob (body only, wheels stay on the road)
-  if (grounded && wAng === 0) ctx.translate(0, Math.sin(frame * 0.35) * 0.8);
+  // Front wheel (far end, mostly hidden behind the deck; visible in the air during a wheelie)
+  var fwy = -50 - up;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.roundRect(-4, fwy - 8, 8, 16, 3); ctx.fill();
 
-  // Deck
-  var dg = ctx.createLinearGradient(0, -8, 0, 4);
-  dg.addColorStop(0, '#f87171'); dg.addColorStop(1, '#b91c1c');
+  // Deck, going away from the camera (foreshortened)
+  var dTop = -50 - up;
+  var dg = ctx.createLinearGradient(0, -8, 0, dTop);
+  dg.addColorStop(0, '#b91c1c'); dg.addColorStop(1, '#f87171');
   ctx.fillStyle = dg;
-  ctx.beginPath(); ctx.roundRect(-25, -8, 50, 10, 4); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  for (var gx=-20; gx<22; gx+=6) ctx.fillRect(gx, -7, 3, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(-22, -7.5, 44, 1.5);
+  ctx.beginPath();
+  ctx.moveTo(-10, -12); ctx.lineTo(10, -12); ctx.lineTo(7, dTop); ctx.lineTo(-7, dTop); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  for (var gy = -18; gy > dTop + 4; gy -= 6) ctx.fillRect(-7, gy, 14, 2);
+  // deck side edge
+  ctx.fillStyle = '#7f1d1d';
+  ctx.fillRect(-10, -12, 20, 4);
 
-  // Stem + fork
+  // Rear wheel (closest to us) with a spinning tread
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.roundRect(-6, -20, 12, 26, 5); ctx.fill();
+  ctx.fillStyle = '#334155';
+  var tr = (spin * 6) % 6;
+  for (var ty = -18 + tr; ty < 4; ty += 6) ctx.fillRect(-4, ty, 8, 2);
+  // rear mudguard + brake light
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath(); ctx.roundRect(-8, -25, 16, 6, 3); ctx.fill();
+  circle(0, -22, 2.2, nightAmt > 0.3 ? '#ff6b6b' : '#fca5a5');
+  if (nightAmt > 0.3) glow(0, -22, 10, 'rgba(255,80,80,' + (0.6 * nightAmt) + ')');
+
+  // Stem rising from the front of the deck to the handlebar
+  var barY = -98 - up * 0.9;
   ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-10, -34); ctx.stroke();
-  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(-10, -32); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, dTop); ctx.lineTo(0, barY); ctx.stroke();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(1.5, dTop - 2); ctx.lineTo(1.5, barY + 2); ctx.stroke();
 
-  // Headlamp on the stem
-  circle(-12, -26, 3, nightAmt > 0.3 ? '#fffbe6' : '#e5e7eb');
+  ctx.translate(0, bob);
+  // Rider body leans back a little in a wheelie
+  var lean = lift * 8;
 
-  // Handlebar + grips
-  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4.5;
-  ctx.beginPath(); ctx.moveTo(-22, -35); ctx.lineTo(4, -35); ctx.stroke();
-  circle(-22, -35, 4.5, '#111827'); circle(4, -35, 4.5, '#111827');
-
-  // Rear mudguard
-  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(16, 0, 13, Math.PI*1.1, Math.PI*1.9); ctx.stroke();
-
-  // Legs
+  // Legs standing on the deck
   ctx.fillStyle = '#1e293b';
-  ctx.beginPath(); ctx.roundRect(-8, -30, 8, 24, 3); ctx.fill();
-  ctx.beginPath(); ctx.roundRect(3, -30, 8, 24, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-11, -58 + lean, 8, 40 - lean, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(3, -58 + lean, 8, 40 - lean, 3); ctx.fill();
+  // Shoes (heels toward us)
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.ellipse(-6, -8, 7, 3.5, 0, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(8, -8, 7, 3.5, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-12, -20, 10, 7, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(2, -20, 10, 7, 3); ctx.fill();
   ctx.fillStyle = '#ef4444';
-  ctx.fillRect(-11, -9, 5, 1.5); ctx.fillRect(3, -9, 5, 1.5);
+  ctx.fillRect(-12, -15, 10, 2); ctx.fillRect(2, -15, 10, 2);
 
-  // Torso (hoodie)
-  var tg = ctx.createLinearGradient(-11, -58, 11, -28);
+  // Handlebar (behind the rider's hands)
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(-24, barY); ctx.lineTo(24, barY); ctx.stroke();
+  circle(-24, barY, 4.5, '#111827'); circle(24, barY, 4.5, '#111827');
+  // headlamp glow at the front (night)
+  if (nightAmt > 0.3) glow(0, barY + 8, 14, 'rgba(255,250,220,' + (0.5 * nightAmt) + ')');
+
+  // Hoodie (back view)
+  var tTop = -96 + lean, tBot = -54 + lean;
+  var tg = ctx.createLinearGradient(-14, tTop, 14, tBot);
   tg.addColorStop(0, '#3b82f6'); tg.addColorStop(1, '#1d4ed8');
   ctx.fillStyle = tg;
-  ctx.beginPath(); ctx.roundRect(-11, -60, 22, 33, 7); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-14, tTop, 28, tBot - tTop, 9); ctx.fill();
+  // hood + stripe + number on the back
+  ctx.fillStyle = '#1e40af';
+  ctx.beginPath(); ctx.roundRect(-9, tTop - 2, 18, 9, 4); ctx.fill();
   ctx.fillStyle = '#fbbf24';
-  ctx.fillRect(-11, -46, 22, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.font = 'bold 9px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('7', 0, -52);
+  ctx.fillRect(-14, tTop + 20, 28, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('7', 0, tTop + 31);
 
-  // Arms to the bar
+  // Arms reaching forward to the grips
   ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-8, -54); ctx.lineTo(-20, -37); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(8, -54); ctx.lineTo(3, -37); ctx.stroke();
-  circle(-20, -37, 3.5, '#fcd34d'); circle(3, -37, 3.5, '#fcd34d');
+  ctx.beginPath(); ctx.moveTo(-11, tTop + 7); ctx.lineTo(-22, barY + 3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(11, tTop + 7); ctx.lineTo(22, barY + 3); ctx.stroke();
+  circle(-22, barY + 2, 3.6, '#e9b884'); circle(22, barY + 2, 3.6, '#e9b884');
 
-  // Head + helmet
-  circle(0, -70, 11, '#e9b884');
-  ctx.beginPath(); ctx.arc(0, -71, 12.5, Math.PI*0.92, Math.PI*2.08); ctx.closePath();
-  var hg = ctx.createLinearGradient(-12, -84, 12, -66);
-  hg.addColorStop(0, '#fca5a5'); hg.addColorStop(0.5, '#dc2626'); hg.addColorStop(1, '#991b1b');
-  ctx.fillStyle = hg; ctx.fill();
+  // Head: back of the helmet
+  var hy = tTop - 11;
+  circle(0, hy + 9, 5, '#e9b884');                 // neck
+  var hg = ctx.createLinearGradient(-13, hy - 13, 13, hy + 10);
+  hg.addColorStop(0, '#fca5a5'); hg.addColorStop(0.45, '#dc2626'); hg.addColorStop(1, '#991b1b');
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.arc(0, hy, 13, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.fillRect(-1.5, -83, 3, 11);
-  ctx.fillStyle = 'rgba(14,165,233,0.75)';
-  ctx.beginPath(); ctx.ellipse(-3, -68, 8, 4, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.fillRect(-8, -68, 4, 1.5);
+  ctx.fillRect(-2, hy - 13, 4, 24);                 // racing stripe front-to-back
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.ellipse(-5, hy - 6, 4, 2.4, -0.6, 0, Math.PI * 2); ctx.fill();
 
   ctx.restore();
 }
@@ -1750,26 +1762,26 @@ function drawNight() {
   });
   // rider: headlamp beam up the road + soft light on the rider
   var px = lx(curLT, 0), py = GROUND_Y + pY;
-  var beam = ctx.createLinearGradient(0, py - 30, 0, py - 230);
+  var beam = ctx.createLinearGradient(0, py - 90, 0, py - 260);
   beam.addColorStop(0, 'rgba(255,250,220,' + (0.28 * a) + ')'); beam.addColorStop(1, 'rgba(255,250,220,0)');
   ctx.fillStyle = beam;
-  ctx.beginPath(); ctx.moveTo(px - 16, py - 26); ctx.lineTo(px - 8, py - 26);
-  ctx.lineTo(px + 40 + (VPX - px) * 0.3, py - 230); ctx.lineTo(px - 70 + (VPX - px) * 0.3, py - 230); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(px - 5, py - 90); ctx.lineTo(px + 5, py - 90);
+  ctx.lineTo(px + 55 + (VPX - px) * 0.3, py - 260); ctx.lineTo(px - 55 + (VPX - px) * 0.3, py - 260); ctx.closePath(); ctx.fill();
   glow(px, py - 40, 75, 'rgba(180,200,255,' + (0.22 * a) + ')');
   ctx.restore();
 }
 
 function drawAura() {
   if (STATE !== 'play') return;
-  var x = lx(curLT, 0), y = GROUND_Y + pY - 38;
+  var x = lx(curLT, 0), y = GROUND_Y + pY - 58;
   if (pShield || invuln > 0) {
     var al = pShield ? 0.55 + 0.15 * Math.sin(frame * 0.15) : (invuln % 8 < 4 ? 0.5 : 0.15);
-    var g = ctx.createRadialGradient(x, y, 22, x, y, 56);
+    var g = ctx.createRadialGradient(x, y, 26, x, y, 68);
     g.addColorStop(0, 'rgba(96,165,250,0)');
     g.addColorStop(0.8, 'rgba(96,165,250,' + (al * 0.35) + ')');
     g.addColorStop(1, 'rgba(191,219,254,' + al + ')');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(x, y, 56, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 68, 0, Math.PI * 2); ctx.fill();
   }
   if (pMag > 0) {
     for (var k = 0; k < 2; k++) {

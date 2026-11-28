@@ -1,7 +1,7 @@
 // Nawab Scooter service worker: lets the game install and play offline.
 // The page itself is fetched fresh when online (so updates arrive straight away)
 // and falls back to the cached copy when offline.
-var CACHE = 'nawab-scooter-v3';
+var CACHE = 'nawab-scooter-v4';
 var CORE = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
