@@ -37,7 +37,13 @@ body.playing #muteBtn{top:112px;top:calc(max(12px,env(safe-area-inset-top)) + 10
 #muteBtn{position:absolute;right:14px;top:66px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(8,12,32,.55);color:#fff;font-size:19px;line-height:1;z-index:30;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:Arial,sans-serif}
 #muteBtn.off{opacity:.5}
 #muteBtn.off::after{content:'';position:absolute;width:26px;height:2px;background:#f87171;transform:rotate(-45deg)}
-#pw{position:absolute;left:14px;top:66px;top:calc(max(12px,env(safe-area-inset-top)) + 56px);display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;z-index:4}
+#hearts{position:absolute;left:14px;top:62px;top:calc(max(12px,env(safe-area-inset-top)) + 52px);display:none;gap:3px;pointer-events:none;z-index:4;font:22px/1 Arial,sans-serif}
+body.playing #hearts{display:flex}
+#hearts span{color:#f43f5e;text-shadow:0 2px 6px rgba(0,0,0,.45);transition:transform .25s,opacity .25s}
+#hearts span.lost{color:rgba(255,255,255,.25);transform:scale(.8)}
+#hearts span.pop{transform:scale(1.35)}
+body.zen #hearts{display:none!important}
+#pw{position:absolute;left:14px;top:92px;top:calc(max(12px,env(safe-area-inset-top)) + 82px);display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;z-index:4}
 .pill{font-family:'Fredoka One',cursive,Arial;font-size:12px;color:#fff;padding:3px 10px;border-radius:12px;letter-spacing:1px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;background:linear-gradient(180deg,rgba(11,16,38,.82),rgba(6,8,22,.95));z-index:20;padding:16px;touch-action:pan-y}
 .scr .in{margin:auto;display:flex;flex-direction:column;align-items:center;gap:11px;width:100%}
@@ -113,6 +119,7 @@ body.touch .tch{display:inline}
     <div class="hc"><div class="hl">Best</div><div class="hn" id="hB">0</div></div>
     <div class="hc"><div class="hl">Coins</div><div class="hn" id="hC">0</div></div>
   </div>
+  <div id="hearts"></div>
   <div id="pw"></div>
   <div id="cb"><span id="cbT"></span><span id="cbBarW"><i id="cbBar"></i></span></div>
   <button id="pauseBtn" aria-label="Pause">II</button>
@@ -133,16 +140,16 @@ body.touch .tch{display:inline}
       <button class="mode" id="modeArcade" data-m="arcade">ARCADE<small>Dodge traffic, chase records</small></button>
       <button class="mode zen" id="modeZen" data-m="zen">ZEN<small>No crashes. Just ride &amp; relax</small></button>
     </div>
+    <button class="btn" id="btnStart">RIDE!</button>
+    <div class="mis" id="mStart"></div>
+    <div class="shop" id="shop"></div>
     <div class="grid2">
       <div class="tip"><div class="tipic">&#8592; &#8594;</div><div class="tiptx"><span class="kbd">Arrow keys or A / D</span><span class="tch">Swipe or tap &#9664; &#9654;</span> to switch lanes</div></div>
       <div class="tip"><div class="tipic">&#8593; JUMP</div><div class="tiptx"><span class="kbd">Space or &#8593;</span><span class="tch">Swipe up or tap &#9650;</span> to jump and flip</div></div>
-      <div class="tip"><div class="tipic">POWER-UPS</div><div class="tiptx">Magnet, shield and 2&times; score</div></div>
+      <div class="tip"><div class="tipic">3 HEARTS</div><div class="tiptx">A crash costs a heart. Grab &hearts; to refill</div></div>
       <div class="tip"><div class="tipic">COMBOS</div><div class="tiptx">Chain coins, tricks &amp; close calls for up to 5&times;</div></div>
       <div class="tip wide"><div class="tipic">ONE-WHEEL WHEELIE</div><div class="tiptx"><span class="kbd">Hold &#8595; or S</span><span class="tch">Hold the green WHEELIE button</span> to lift the front wheel. Green zone = 2&times; points, too high = loop out!</div></div>
     </div>
-    <div class="mis" id="mStart"></div>
-    <div class="shop" id="shop"></div>
-    <button class="btn" id="btnStart">RIDE!</button>
   </div></div>
 
   <!-- Game over screen -->
@@ -473,7 +480,7 @@ var boost;
 var obstacles, collectibles, ramps, particles, popups, scenery;
 var wHeld, wAng, wVel, wTime, wBest, wPts, hinted;
 var pMag, pX2, pShield, invuln, powerCount, nightSeen;
-var combo, comboT, reviveCount, nextMile, bestBeaten;
+var combo, comboT, reviveCount, nextMile, bestBeaten, hearts, maxHearts;
 
 // Wheelie tuning (per frame @60fps)
 var W_LIFT = 0.004, W_GRAV = 0.0024, W_DAMP = 0.88;
@@ -489,7 +496,7 @@ var PW = {
 var PW_TYPES = ['magnet', 'shield', 'x2'];
 
 // Saved progress: coin wallet + upgrades (kept on this device)
-var SAVE = { bank:0, up:{ mag:0, x2:0, shield:0 } };
+var SAVE = { bank:0, up:{ mag:0, x2:0, shield:0, heart:0 } };
 try {
   var _sv = JSON.parse(localStorage.getItem('nawabSave') || 'null');
   if (_sv && typeof _sv.bank === 'number') {
@@ -498,6 +505,7 @@ try {
       SAVE.up.mag = clamp(_sv.up.mag | 0, 0, 4);
       SAVE.up.x2 = clamp(_sv.up.x2 | 0, 0, 4);
       SAVE.up.shield = clamp(_sv.up.shield | 0, 0, 1);
+      SAVE.up.heart = clamp(_sv.up.heart | 0, 0, 1);
     }
   }
 } catch (e) {}
@@ -505,7 +513,8 @@ function saveGame() { try { localStorage.setItem('nawabSave', JSON.stringify(SAV
 var UPG = [
   { k:'mag',    name:'Longer magnet',         unit:'+2s', max:4, cost:[60, 150, 300, 600] },
   { k:'x2',     name:'Longer 2\u00d7 score', unit:'+2s', max:4, cost:[60, 150, 300, 600] },
-  { k:'shield', name:'Start with a shield',   unit:'',    max:1, cost:[300] }
+  { k:'shield', name:'Start with a shield',   unit:'',    max:1, cost:[300] },
+  { k:'heart',  name:'Extra heart (4 total)', unit:'',    max:1, cost:[400] }
 ];
 function buyUpgrade(k) {
   for (var i = 0; i < UPG.length; i++) {
@@ -586,13 +595,14 @@ function init() {
   wHeld=false; wAng=0; wVel=0; wTime=0; wBest=0; wPts=0; hinted=false;
   pMag=0; pX2=0; pShield=false; invuln=0; powerCount=0; nightSeen=false;
   combo=0; comboT=0; reviveCount=0; nextMile=250; bestBeaten=false;
+  maxHearts = 3 + (SAVE.up.heart ? 1 : 0); hearts = maxHearts;
   dayT = 0.04; calcTime();
   setWBtn(false);
   obstacles=[]; collectibles=[]; ramps=[]; particles=[]; popups=[]; scenery=[];
   for (var z = -0.1; z < 1; z += 0.09) spawnScenery(z);
   document.getElementById('trickEl').classList.remove('on');
   bQueue = []; bShownAt = -999;
-  updHUD(); updPills(); updCombo();
+  updHUD(); updPills(); updCombo(); updHearts();
 }
 
 // ── Daily missions ────────────────────────────────────────────────────────────
@@ -716,7 +726,7 @@ function spawnCoin(l, zo, type) {
   zo = zo || 0; type = type || 'coin';
   collectibles.push({ lane:l, lt:LANES[l], z:clamp(1-zo, 0.05, 1),
     type:type, done:false,
-    col: PW[type] ? PW[type].col : type==='gem'?'#22d3ee': type==='nitro'?'#c084fc':'#fcd34d',
+    col: PW[type] ? PW[type].col : type==='heart'?'#f43f5e': type==='gem'?'#22d3ee': type==='nitro'?'#c084fc':'#fcd34d',
     val: type==='gem'?8: type==='coin'?1:0 });
 }
 
@@ -841,8 +851,43 @@ function updateWheelie() {
     }
   }
 }
+// ── Hearts: a crash costs one heart; the run ends only when they're all gone ──
+var _heartsKey = '';
+function updHearts(popIdx) {
+  var el = document.getElementById('hearts');
+  var key = hearts + '/' + maxHearts + '/' + (popIdx === undefined ? '' : popIdx);
+  if (key === _heartsKey) return;
+  _heartsKey = key;
+  el.textContent = '';
+  for (var i = 0; i < maxHearts; i++) {
+    var h = document.createElement('span');
+    h.textContent = '\u2665';
+    if (i >= hearts) h.className = 'lost';
+    else if (i === popIdx) h.className = 'pop';
+    el.appendChild(h);
+  }
+  if (popIdx !== undefined) setTimeout(function(){ _heartsKey = ''; updHearts(); }, 260);
+}
+function loseHeart(reason) {
+  // returns true if the run continues
+  hearts--;
+  updHearts();
+  if (hearts > 0) {
+    invuln = 130; shake = 10; hitFlash = 18;
+    combo = 0; comboT = 0; updCombo();
+    wAng = 0; wVel = 0; wTime = 0; wHeld = false; setWBtn(false);
+    burst(lx(curLT,0), GROUND_Y - 20, '#f97316', 14);
+    burst(lx(curLT,0), GROUND_Y - 20, '#fcd34d', 8);
+    popup(lx(curLT,0), GROUND_Y - 90, reason + '  -1 \u2665', '#fda4af');
+    banner(hearts === 1 ? 'LAST HEART - CAREFUL!' : hearts + ' HEARTS LEFT', '#e11d48', 70);
+    sfx('crash'); buzz(80);
+    return true;
+  }
+  return false;
+}
 function loopOut() {
   wHeld = false; setWBtn(false);
+  if (loseHeart('LOOPED OUT!')) return;
   popup(lx(curLT,0), GROUND_Y-80, 'LOOPED OUT!', '#f87171');
   document.getElementById('oWhy').style.display = 'block';
   die();
@@ -852,7 +897,7 @@ function loopOut() {
 function update() {
   frame++;
   boost = Math.max(0, boost - 0.00004);
-  speed = Math.min(0.03, Math.min(MODE === 'zen' ? 0.019 : 0.026, 0.0095 + frame * 0.0000035) + boost);
+  speed = Math.min(0.03, Math.min(MODE === 'zen' ? 0.019 : 0.026, 0.0095 + frame * 0.0000026) + boost);
   dist += speed * 3.5;
   travel += speed;
   bgOff  = (bgOff  + speed * 0.22) % 1;
@@ -969,6 +1014,8 @@ function update() {
           sfx('land'); buzz(30);
           continue;
         }
+        obstacles.splice(i, 1); i--;
+        if (loseHeart('CRASH!')) continue;
         die(); return;
       }
     }
@@ -1005,6 +1052,10 @@ function update() {
         bump(1);
         popup(px, py2-22, 'BOOST!', '#c084fc');
         sfx('nitro');
+      } else if (c.type === 'heart') {
+        if (hearts < maxHearts) { hearts++; updHearts(hearts - 1); popup(px, py2-22, '+1 \u2665', '#fb7185'); }
+        else { addScore(50); popup(px, py2-22, '+50', '#fb7185'); }
+        bump(2); sfx('power'); buzz(20);
       } else if (PW[c.type]) {
         activatePower(c.type, px, py2);
       } else {
@@ -1021,8 +1072,8 @@ function update() {
   if (frame % 4 === 0) { addScore(1); updHUD(); }
 
   // Spawn schedule
-  var t = Math.max(0.35, 1 - frame/7000);
-  if (frame > 240 && frame % Math.max(30, Math.floor(84*t)) === 0) spawnObs();
+  var t = Math.max(0.38, 1 - frame/9000);
+  if (frame > 240 && frame % Math.max(36, Math.floor(96*t)) === 0) spawnObs();
   if (frame % Math.max(60, Math.floor(130*t)) === 0) spawnRamp();
   if (frame === 50) spawnRow();
   if (frame % Math.max(14, Math.floor(42*t))  === 0) spawnCoin(ri(0,2));
@@ -1031,6 +1082,7 @@ function update() {
     spawnCoin(ri(0,2), 0, Math.random() < 0.38 ? 'gem' : 'nitro');
   }
   if (frame % 420 === 200) spawnCoin(ri(0,2), 0, PW_TYPES[ri(0,2)]);
+  if (MODE !== 'zen' && frame % 900 === 600 && hearts < maxHearts) spawnCoin(ri(0,2), 0, 'heart');
   // keep the roadside filled (spacing in world z stays constant)
   var maxZ = -1;
   for (i=0; i<scenery.length; i++) if (scenery[i].z > maxZ) maxZ = scenery[i].z;
@@ -1426,6 +1478,18 @@ function drawCollectible(c) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('N', 0, 1);
     }
+  } else if (c.type === 'heart') {
+    var hs = 1.15 * sc * (1 + 0.08 * Math.sin(frame * 0.2));
+    ctx.translate(0, -4*sc); ctx.scale(hs, hs);
+    var hg = ctx.createLinearGradient(0, -10, 0, 10);
+    hg.addColorStop(0, '#fb7185'); hg.addColorStop(1, '#e11d48');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.moveTo(0, 9);
+    ctx.bezierCurveTo(-14, -1, -9, -13, 0, -5);
+    ctx.bezierCurveTo(9, -13, 14, -1, 0, 9);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(-5, -5, 2.6, 1.8, -0.6, 0, Math.PI*2); ctx.fill();
   } else if (PW[c.type]) {
     // power-up badge
     var pr = 13*sc, pc = PW[c.type].col;
@@ -1962,6 +2026,7 @@ function startRun() {
   loadBest();
   init(); STATE = 'play'; paused = false;
   document.body.classList.add('playing');
+  if (MODE === 'zen') document.body.classList.add('zen'); else document.body.classList.remove('zen');
   if (SAVE.up.shield) { pShield = true; updPills(); }
   musicStart();
 }
@@ -1978,11 +2043,13 @@ function revive() {
   reviveCount++;
   STATE = 'play';
   document.body.classList.add('playing');
+  if (MODE === 'zen') document.body.classList.add('zen'); else document.body.classList.remove('zen');
   document.getElementById('sOver').classList.add('off');
   document.getElementById('oWhy').style.display = 'none';
   obstacles = obstacles.filter(function(o){ return o.z > 0.55; });
   ramps = [];
   invuln = 150; hitFlash = 0; shake = 0;
+  hearts = Math.min(maxHearts, 2); updHearts();
   wAng = 0; wVel = 0; wTime = 0; wHeld = false; setWBtn(false);
   pY = 0; pVY = 0; grounded = true; spinning = false; spinAng = 0;
   audioInit(); musicStart();
