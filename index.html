@@ -36,7 +36,8 @@ html,body{width:100%;height:100%;background:#222;display:flex;align-items:center
 .dsl{font-size:8px;letter-spacing:2px;color:rgba(255,255,255,.35)}
 #mb{position:absolute;bottom:14px;left:0;right:0;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
 .mbtn{width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:21px;pointer-events:all;user-select:none;color:#fff}
-.mbtn:active{background:rgba(255,255,255,.25)}
+.mbtn:active,.mbtn.held{background:rgba(255,255,255,.25)}
+#mW{font-family:'Fredoka One',cursive,Arial;font-size:13px;letter-spacing:1px;border-color:rgba(74,222,128,.6)}
 @media(max-width:420px){
   #wrap{width:100vw;height:100dvh}
   #c{border-radius:0;width:100%;height:100%}
@@ -57,6 +58,7 @@ html,body{width:100%;height:100%;background:#222;display:flex;align-items:center
   <div id="mb">
     <div class="mbtn" id="mL">&#9664;</div>
     <div class="mbtn" id="mJ">&#9650;</div>
+    <div class="mbtn" id="mW">WHEELIE</div>
     <div class="mbtn" id="mR">&#9654;</div>
   </div>
 
@@ -69,6 +71,7 @@ html,body{width:100%;height:100%;background:#222;display:flex;align-items:center
       <div class="tip"><div class="tipic">&#8593;</div><div class="tiptx">Space or swipe up to jump and flip</div></div>
       <div class="tip"><div class="tipic">&#128153;</div><div class="tiptx">Collect coins and gems for bonus points</div></div>
       <div class="tip"><div class="tipic">&#9889;</div><div class="tiptx">Grab nitro cans for a speed boost</div></div>
+      <div class="tip" style="grid-column:1/3"><div class="tipic">&#8595; WHEELIE</div><div class="tiptx">Hold &#8595; / S (or the WHEELIE button) to ride on one wheel.<br>Keep it in the green zone for 2&times; points. Too high and you loop out!</div></div>
     </div>
     <button class="btn" id="btnStart">RIDE!</button>
   </div>
@@ -76,6 +79,7 @@ html,body{width:100%;height:100%;background:#222;display:flex;align-items:center
   <!-- Game over screen -->
   <div class="scr off" id="sOver">
     <div style="font-family:'Fredoka One',cursive,Arial;font-size:40px;color:#f97316">WIPEOUT! &#128165;</div>
+    <div class="dlbl" id="oWhy" style="color:#fca5a5;display:none">LOOPED OUT!</div>
     <div class="dlbl">YOUR SCORE</div>
     <div class="dscore" id="oSc">0</div>
     <div class="nb" id="oNB">&#127942; NEW BEST!</div>
@@ -83,6 +87,7 @@ html,body{width:100%;height:100%;background:#222;display:flex;align-items:center
       <div class="ds"><div class="dsn" id="oCo">0</div><div class="dsl">COINS</div></div>
       <div class="ds"><div class="dsn" id="oTr">0</div><div class="dsl">TRICKS</div></div>
       <div class="ds"><div class="dsn" id="oDi">0m</div><div class="dsl">DISTANCE</div></div>
+      <div class="ds"><div class="dsn" id="oWh">0.0s</div><div class="dsl">WHEELIE</div></div>
     </div>
     <button class="btn" id="btnRetry">RETRY!</button>
   </div>
@@ -158,6 +163,13 @@ var lane, curLT, tarLT;        // lane index, current/target laneT
 var pY, pVY, grounded;         // jump: pY<=0 offset, velocity
 var spinning, spinAng;         // flip rotation
 var hitFlash, trickTimer;
+var boost;                     // extra speed from nitro (decays)
+var wHeld, wAng, wVel, wTime, wBest, wPts; // wheelie state
+
+// Wheelie tuning (per frame @60fps)
+var W_LIFT = 0.004, W_GRAV = 0.0024, W_DAMP = 0.88;
+var W_ZONE_LO = 0.35, W_ZONE_HI = 0.8, W_MAX = 1.05; // radians
+var W_PIVOT = 16;              // rear wheel x (front wheel is at -16)
 var obstacles, collectibles, ramps, particles, popups;
 best = 0;
 
@@ -172,6 +184,9 @@ function init() {
   pY=0; pVY=0; grounded=true;
   spinning=false; spinAng=0;
   hitFlash=0; trickTimer=0;
+  boost=0;
+  wHeld=false; wAng=0; wVel=0; wTime=0; wBest=0; wPts=0;
+  setWBtn(false);
   obstacles=[]; collectibles=[]; ramps=[]; particles=[]; popups=[];
   updHUD();
 }
@@ -223,26 +238,87 @@ function popup(x, y, text, col) {
 }
 
 // ── Trick banner ──────────────────────────────────────────────────────────────
-function showTrick(n) {
+function showBanner(text, col) {
   tricks++;
   var el = document.getElementById('trickEl');
-  var idx = Math.min(n-1, 3);
-  el.textContent = TRICK_NAMES[idx];
-  el.style.background = TRICK_COLS[idx];
-  el.style.boxShadow = '0 4px 20px ' + TRICK_COLS[idx] + '88';
+  el.textContent = text;
+  el.style.background = col;
+  el.style.boxShadow = '0 4px 20px ' + col + '88';
   el.classList.add('on');
   trickTimer = 75;
+}
+function showTrick(n) {
+  var idx = Math.min(n-1, 3);
+  showBanner(TRICK_NAMES[idx], TRICK_COLS[idx]);
+}
+
+// ── Wheelie ───────────────────────────────────────────────────────────────────
+function setWBtn(on) {
+  var b = document.getElementById('mW');
+  if (on) b.classList.add('held'); else b.classList.remove('held');
+}
+function endWheelie() {
+  // Bank a finished wheelie (called when it lands, or on jump / ramp launch)
+  if (wTime >= 45) {
+    var secs = wTime / 60;
+    var bonus = Math.floor(secs * 40);
+    score += bonus;
+    showBanner('WHEELIE ' + secs.toFixed(1) + 's!', '#16a34a');
+    popup(lx(curLT,0), GROUND_Y-70, '+' + bonus, '#4ade80');
+    updHUD();
+  }
+  wAng = 0; wVel = 0; wTime = 0; wPts = 0;
+}
+function updateWheelie() {
+  if (!grounded) { if (wAng > 0 || wTime > 0) endWheelie(); return; }
+  if (wHeld) wVel += W_LIFT;
+  if (wAng > 0 || wHeld) wVel -= W_GRAV;
+  wVel *= W_DAMP;
+  wAng += wVel;
+  if (wAng <= 0) {
+    wAng = 0; if (wVel < 0) wVel = 0;
+    if (wTime > 0) endWheelie();
+    return;
+  }
+  if (wAng > W_MAX) { loopOut(); return; }
+  if (wAng > 0.12) {
+    wTime++;
+    if (wTime > wBest) wBest = wTime;
+    var inZone = wAng >= W_ZONE_LO && wAng <= W_ZONE_HI;
+    if (wTime % 10 === 0) {
+      var pts = (1 + Math.floor(wTime / 60)) * (inZone ? 2 : 1);
+      score += pts; wPts += pts;
+      updHUD();
+    }
+    // sparks from the rear wheel
+    if (frame % 3 === 0) {
+      var rx = lx(curLT,0) + W_PIVOT;
+      particles.push({ x:rx, y:GROUND_Y+6, vx:rnd(1,3), vy:rnd(-2.5,-0.5),
+        col: inZone ? '#4ade80' : '#fbbf24', r:rnd(1.5,3), life:1, d:0.06 });
+    }
+  }
+}
+function loopOut() {
+  wHeld = false; setWBtn(false);
+  popup(lx(curLT,0), GROUND_Y-80, 'LOOPED OUT!', '#f87171');
+  document.getElementById('oWhy').style.display = 'block';
+  die();
 }
 
 // ── Update ────────────────────────────────────────────────────────────────────
 function update() {
   frame++;
-  speed = Math.min(0.03, 0.011 + frame * 0.0000055);
+  boost = Math.max(0, boost - 0.00004);
+  speed = Math.min(0.034, Math.min(0.03, 0.011 + frame * 0.0000055) + boost);
   dist += speed * 3.5;
   strOff = (strOff + speed * 40) % 80;
   bgOff  = (bgOff  + speed * 0.22) % 1;
 
   curLT = lerp(curLT, tarLT, 0.13);
+
+  // Wheelie physics (ground only)
+  updateWheelie();
+  if (STATE !== 'play') return;
 
   // Jump physics
   if (!grounded) {
@@ -287,6 +363,7 @@ function update() {
     var r = ramps[i];
     if (!r.hit && Math.abs(r.lt - curLT) < 0.12 && r.z < 0.1 && r.z > -0.02 && grounded) {
       r.hit = true;
+      if (wAng > 0 || wTime > 0) endWheelie();
       pVY = -19; grounded = false; pY = 0;
       spinning = true; spinAng = 0;
       burst(lx(curLT,0), GROUND_Y, '#f97316', 12);
@@ -311,7 +388,7 @@ function update() {
       var px = lx(curLT, 0), py2 = GROUND_Y + pY - 30;
       burst(px, py2, c.col, 8);
       if (c.type === 'nitro') {
-        speed = Math.min(0.034, speed + 0.005);
+        boost = Math.min(0.008, boost + 0.005);
         popup(px, py2-22, 'BOOST!', '#c084fc');
       } else {
         coins += c.val;
@@ -566,13 +643,16 @@ function drawPlayer() {
   var sx = lx(curLT, 0);
   var sy = GROUND_Y + pY;
   ctx.save(); ctx.translate(sx, sy);
-  if (spinning) ctx.rotate(spinAng);
 
   // Shadow (only when on ground or close)
   if (pY > -30) {
     ctx.fillStyle = 'rgba(0,0,0,' + (0.22 + pY/200) + ')';
     ctx.beginPath(); ctx.ellipse(0, 6, 26-pY*0.1, 8, 0, 0, Math.PI*2); ctx.fill();
   }
+
+  if (spinning) ctx.rotate(spinAng);
+  // Wheelie: pivot the whole rig around the rear wheel, lifting the front
+  if (wAng > 0) { ctx.translate(W_PIVOT, 0); ctx.rotate(wAng); ctx.translate(-W_PIVOT, 0); }
 
   // Wheels
   var wrot = (strOff / 8) * (spinning ? 5 : 1);
@@ -640,6 +720,31 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawWheelieMeter() {
+  if (wAng <= 0.02 || STATE !== 'play') return;
+  var cx = lx(curLT,0) + 52, cy = GROUND_Y - 20, r = 26;
+  var a0 = -Math.PI/2; // straight up = 0 rad, sweeping clockwise to W_MAX
+  function ang(v){ return a0 + (v / W_MAX) * Math.PI; }
+  ctx.save();
+  ctx.lineWidth = 6; ctx.lineCap = 'butt';
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.arc(cx, cy, r, ang(0), ang(W_MAX)); ctx.stroke();
+  ctx.strokeStyle = '#facc15';
+  ctx.beginPath(); ctx.arc(cx, cy, r, ang(0), ang(W_ZONE_LO)); ctx.stroke();
+  ctx.strokeStyle = '#22c55e';
+  ctx.beginPath(); ctx.arc(cx, cy, r, ang(W_ZONE_LO), ang(W_ZONE_HI)); ctx.stroke();
+  ctx.strokeStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(cx, cy, r, ang(W_ZONE_HI), ang(W_MAX)); ctx.stroke();
+  // needle
+  var na = ang(Math.min(wAng, W_MAX));
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na)*(r+4), cy + Math.sin(na)*(r+4)); ctx.stroke();
+  circle(cx, cy, 3, '#fff');
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Nunito,Arial'; ctx.textAlign = 'center';
+  ctx.fillText((wTime/60).toFixed(1) + 's', cx, cy + 16);
+  ctx.restore();
+}
+
 function drawEffects() {
   ctx.save();
   particles.forEach(function(p) {
@@ -684,6 +789,7 @@ function render() {
   });
 
   drawPlayer();
+  drawWheelieMeter();
   drawEffects();
 }
 
@@ -705,6 +811,8 @@ function die() {
   document.getElementById('oCo').textContent = coins;
   document.getElementById('oTr').textContent = tricks;
   document.getElementById('oDi').textContent = Math.floor(dist) + 'm';
+  document.getElementById('oWh').textContent = (wBest/60).toFixed(1) + 's';
+  wHeld = false; setWBtn(false);
   setTimeout(function(){ document.getElementById('sOver').classList.remove('off'); }, 500);
 }
 
@@ -720,6 +828,7 @@ function goLeft()  { if (STATE !== 'play') return; lane = Math.max(0, lane-1); t
 function goRight() { if (STATE !== 'play') return; lane = Math.min(2, lane+1); tarLT = LANES[lane]; }
 function doJump()  {
   if (STATE !== 'play' || !grounded) return;
+  if (wAng > 0 || wTime > 0) endWheelie();
   pVY = -19; grounded = false; pY = 0;
   spinning = true; spinAng = 0;
   burst(lx(curLT,0), GROUND_Y, '#dc2626', 8);
@@ -729,20 +838,48 @@ document.addEventListener('keydown', function(e) {
   if (e.key==='ArrowLeft'  || e.key==='a') goLeft();
   else if (e.key==='ArrowRight' || e.key==='d') goRight();
   else if (e.key==='ArrowUp' || e.key==='w' || e.key===' ') { doJump(); e.preventDefault(); }
+  else if (e.key==='ArrowDown' || e.key==='s' || e.key==='S' || e.key==='Shift') { wheelieOn(); e.preventDefault(); }
 });
+document.addEventListener('keyup', function(e) {
+  if (e.key==='ArrowDown' || e.key==='s' || e.key==='S' || e.key==='Shift') wheelieOff();
+});
+window.addEventListener('blur', function(){ wheelieOff(); });
 
-var touchX=0, touchY=0;
-document.addEventListener('touchstart', function(e){ touchX=e.touches[0].clientX; touchY=e.touches[0].clientY; }, {passive:true});
-document.addEventListener('touchend', function(e) {
-  var dx = e.changedTouches[0].clientX - touchX;
-  var dy = e.changedTouches[0].clientY - touchY;
-  if (Math.abs(dx) > Math.abs(dy)) { if (dx < -20) goLeft(); else if (dx > 20) goRight(); }
-  else if (dy < -20) doJump();
+function wheelieOn()  { if (STATE !== 'play') return; wHeld = true;  setWBtn(true); }
+function wheelieOff() { wHeld = false; setWBtn(false); }
+
+// Swipes: track each finger separately so holding WHEELIE with one thumb
+// and swiping with the other works. Touches on the on-screen buttons are ignored.
+var swipes = {};
+document.addEventListener('touchstart', function(e){
+  for (var i=0; i<e.changedTouches.length; i++) {
+    var t = e.changedTouches[i];
+    if (t.target && t.target.closest && t.target.closest('.mbtn')) continue;
+    swipes[t.identifier] = { x:t.clientX, y:t.clientY };
+  }
 }, {passive:true});
+function endSwipe(e, act) {
+  for (var i=0; i<e.changedTouches.length; i++) {
+    var t = e.changedTouches[i], st = swipes[t.identifier];
+    if (!st) continue;
+    delete swipes[t.identifier];
+    if (!act) continue;
+    var dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (Math.abs(dx) > Math.abs(dy)) { if (dx < -20) goLeft(); else if (dx > 20) goRight(); }
+    else if (dy < -20) doJump();
+  }
+}
+document.addEventListener('touchend', function(e){ endSwipe(e, true); }, {passive:true});
+document.addEventListener('touchcancel', function(e){ endSwipe(e, false); }, {passive:true});
 
 document.getElementById('mL').addEventListener('pointerdown', function(e){ e.preventDefault(); goLeft(); });
 document.getElementById('mR').addEventListener('pointerdown', function(e){ e.preventDefault(); goRight(); });
 document.getElementById('mJ').addEventListener('pointerdown', function(e){ e.preventDefault(); doJump(); });
+var mW = document.getElementById('mW');
+mW.addEventListener('pointerdown', function(e){ e.preventDefault(); wheelieOn(); });
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+  mW.addEventListener(ev, function(){ wheelieOff(); });
+});
 
 document.getElementById('btnStart').addEventListener('click', function(){
   init(); STATE = 'play';
@@ -750,9 +887,11 @@ document.getElementById('btnStart').addEventListener('click', function(){
 });
 document.getElementById('btnRetry').addEventListener('click', function(){
   init(); STATE = 'play';
+  document.getElementById('oWhy').style.display = 'none';
   document.getElementById('sOver').classList.add('off');
 });
 
+init();   // set up state before the first frame renders
 loop();
 </script>
 </body>
