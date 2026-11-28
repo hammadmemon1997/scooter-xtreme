@@ -55,6 +55,22 @@ body.touch #mb{display:flex}
 .mbtn:active,.mbtn.held{background:rgba(255,255,255,.28)}
 #mW{width:104px;border-radius:30px;font-family:'Fredoka One',cursive,Arial;font-size:15px;letter-spacing:1px;border-color:#4ade80;background:rgba(22,101,52,.55);box-shadow:0 0 18px rgba(74,222,128,.35)}
 #mW.held{background:rgba(74,222,128,.75);color:#052e16}
+#cb{position:absolute;left:50%;top:66px;top:calc(max(12px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:4}
+#cb.on{display:flex}
+#cbT{font-family:'Fredoka One',cursive,Arial;font-size:15px;color:#fff;letter-spacing:1px;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+#cb.hot #cbT{color:#fde047;font-size:19px}
+#cbBarW{width:84px;height:5px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}
+#cbBar{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f97316,#fde047);border-radius:3px}
+.shop{width:100%;max-width:300px;background:rgba(234,179,8,.12);border:1px solid rgba(250,204,21,.45);border-radius:10px;padding:7px 10px}
+.shop h4{font-family:'Fredoka One',cursive,Arial;font-weight:400;font-size:12px;letter-spacing:2px;color:#fde047;margin-bottom:3px;text-align:center}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:rgba(255,255,255,.8);padding:3px 0}
+.srow small{color:rgba(255,255,255,.5);font-size:10px;margin-left:4px}
+.sbtn{flex:none;min-width:70px;border:none;border-radius:9px;padding:6px 8px;font-family:'Fredoka One',cursive,Arial;font-size:12px;color:#1c1917;background:#fbbf24;cursor:pointer}
+.sbtn:disabled{background:rgba(255,255,255,.15);color:rgba(255,255,255,.45);cursor:default}
+.btn.go{background:linear-gradient(135deg,#16a34a,#4ade80);box-shadow:0 6px 0 #166534,0 10px 26px rgba(74,222,128,.4);font-size:22px;padding:12px 30px}
+.btn.go:disabled{filter:grayscale(1);opacity:.5}
+.btn.sm{font-size:18px;padding:9px 34px}
+.lnk{background:none;border:none;color:rgba(255,255,255,.6);font-family:'Fredoka One',cursive,Arial;font-size:13px;letter-spacing:2px;cursor:pointer;padding:6px}
 .kbd{display:inline}
 body.touch .kbd{display:none}
 .tch{display:none}
@@ -70,6 +86,7 @@ body.touch .tch{display:inline}
     <div class="hc"><div class="hl">Coins</div><div class="hn" id="hC">0</div></div>
   </div>
   <div id="pw"></div>
+  <div id="cb"><span id="cbT"></span><span id="cbBarW"><i id="cbBar"></i></span></div>
   <button id="muteBtn" aria-label="Sound on or off">&#9835;</button>
   <div id="trickEl"></div>
   <div id="mb">
@@ -87,10 +104,11 @@ body.touch .tch{display:inline}
       <div class="tip"><div class="tipic">&#8592; &#8594;</div><div class="tiptx"><span class="kbd">Arrow keys or A / D</span><span class="tch">Swipe or tap &#9664; &#9654;</span> to switch lanes</div></div>
       <div class="tip"><div class="tipic">&#8593; JUMP</div><div class="tiptx"><span class="kbd">Space or &#8593;</span><span class="tch">Swipe up or tap &#9650;</span> to jump and flip</div></div>
       <div class="tip"><div class="tipic">POWER-UPS</div><div class="tiptx">Magnet, shield and 2&times; score</div></div>
-      <div class="tip"><div class="tipic">NITRO</div><div class="tiptx">Purple cans give a speed boost</div></div>
+      <div class="tip"><div class="tipic">COMBOS</div><div class="tiptx">Chain coins, tricks &amp; close calls for up to 5&times;</div></div>
       <div class="tip wide"><div class="tipic">ONE-WHEEL WHEELIE</div><div class="tiptx"><span class="kbd">Hold &#8595; or S</span><span class="tch">Hold the green WHEELIE button</span> to lift the front wheel. Green zone = 2&times; points, too high = loop out!</div></div>
     </div>
     <div class="mis" id="mStart"></div>
+    <div class="shop" id="shop"></div>
     <button class="btn" id="btnStart">RIDE!</button>
   </div></div>
 
@@ -107,8 +125,11 @@ body.touch .tch{display:inline}
       <div class="ds"><div class="dsn" id="oDi">0m</div><div class="dsl">DISTANCE</div></div>
       <div class="ds"><div class="dsn" id="oWh">0.0s</div><div class="dsl">WHEELIE</div></div>
     </div>
+    <div class="dlbl" id="oBank" style="color:#fde047"></div>
+    <button class="btn go" id="btnRevive">KEEP RIDING</button>
+    <button class="btn sm" id="btnRetry">NEW RUN</button>
     <div class="mis" id="mOver"></div>
-    <button class="btn" id="btnRetry">RETRY!</button>
+    <button class="lnk" id="btnMenu">UPGRADES &amp; MENU</button>
   </div></div>
 </div>
 
@@ -292,7 +313,7 @@ function noise(dur, vol, ftype, freq, delay, bus) {
   s.start(t); s.stop(t + dur + 0.03);
 }
 var SFX = {
-  coin:   function(){ tone(1046, 0.07, 'square', 0.07); tone(1568, 0.12, 'square', 0.07, 0, 0.06); },
+  coin:   function(){ var k = Math.pow(2, Math.min(combo || 0, 24) / 24); tone(1046 * k, 0.07, 'square', 0.07); tone(1568 * k, 0.12, 'square', 0.07, 0, 0.06); },
   gem:    function(){ [1046, 1318, 1568, 2093].forEach(function(f, i){ tone(f, 0.12, 'triangle', 0.12, 0, i * 0.05); }); },
   nitro:  function(){ noise(0.5, 0.22, 'bandpass', 900); tone(180, 0.5, 'sawtooth', 0.07, 900); },
   jump:   function(){ tone(300, 0.18, 'square', 0.06, 720); },
@@ -302,6 +323,9 @@ var SFX = {
   crash:  function(){ noise(0.7, 0.6, 'lowpass', 1300); tone(160, 0.6, 'sawtooth', 0.18, 40); },
   power:  function(){ [523, 659, 784, 1046].forEach(function(f, i){ tone(f, 0.16, 'triangle', 0.16, 0, i * 0.06); }); },
   shield: function(){ noise(0.3, 0.32, 'highpass', 2200); tone(900, 0.3, 'square', 0.07, 200); },
+  near:   function(){ tone(1400, 0.1, 'sine', 0.08, 2200); noise(0.12, 0.08, 'highpass', 3000); },
+  combo:  function(){ [880, 1175, 1760].forEach(function(f, i){ tone(f, 0.1, 'square', 0.06, 0, i * 0.04); }); },
+  mile:   function(){ tone(660, 0.12, 'triangle', 0.12); tone(990, 0.2, 'triangle', 0.12, 0, 0.1); },
   mission:function(){ [523, 659, 784, 1046, 1318].forEach(function(f, i){ tone(f, 0.26, 'triangle', 0.15, 0, i * 0.11); }); }
 };
 function sfx(name) { if (AC && SFX[name]) SFX[name](); }
@@ -361,6 +385,7 @@ var boost;
 var obstacles, collectibles, ramps, particles, popups, scenery;
 var wHeld, wAng, wVel, wTime, wBest, wPts, hinted;
 var pMag, pX2, pShield, invuln, powerCount, nightSeen;
+var combo, comboT, reviveCount, nextMile, bestBeaten;
 
 // Wheelie tuning (per frame @60fps)
 var W_LIFT = 0.004, W_GRAV = 0.0024, W_DAMP = 0.88;
@@ -375,6 +400,55 @@ var PW = {
 };
 var PW_TYPES = ['magnet', 'shield', 'x2'];
 
+// Saved progress: coin wallet + upgrades (kept on this device)
+var SAVE = { bank:0, up:{ mag:0, x2:0, shield:0 } };
+try {
+  var _sv = JSON.parse(localStorage.getItem('nawabSave') || 'null');
+  if (_sv && typeof _sv.bank === 'number') {
+    SAVE.bank = Math.max(0, Math.floor(_sv.bank));
+    if (_sv.up) {
+      SAVE.up.mag = clamp(_sv.up.mag | 0, 0, 4);
+      SAVE.up.x2 = clamp(_sv.up.x2 | 0, 0, 4);
+      SAVE.up.shield = clamp(_sv.up.shield | 0, 0, 1);
+    }
+  }
+} catch (e) {}
+function saveGame() { try { localStorage.setItem('nawabSave', JSON.stringify(SAVE)); } catch (e) {} }
+var UPG = [
+  { k:'mag',    name:'Longer magnet',         unit:'+2s', max:4, cost:[60, 150, 300, 600] },
+  { k:'x2',     name:'Longer 2\u00d7 score', unit:'+2s', max:4, cost:[60, 150, 300, 600] },
+  { k:'shield', name:'Start with a shield',   unit:'',    max:1, cost:[300] }
+];
+function buyUpgrade(k) {
+  for (var i = 0; i < UPG.length; i++) {
+    var u = UPG[i];
+    if (u.k !== k || SAVE.up[k] >= u.max) continue;
+    var c = u.cost[SAVE.up[k]];
+    if (SAVE.bank < c) return;
+    SAVE.bank -= c; SAVE.up[k]++; saveGame();
+    audioInit(); sfx('power');
+    renderShop();
+  }
+}
+function renderShop() {
+  var box = document.getElementById('shop');
+  box.textContent = '';
+  var h = document.createElement('h4');
+  h.textContent = 'UPGRADES  \u2022  ' + SAVE.bank + ' COINS';
+  box.appendChild(h);
+  UPG.forEach(function(u) {
+    var lv = SAVE.up[u.k], row = document.createElement('div'); row.className = 'srow';
+    var a = document.createElement('span'); a.textContent = u.name;
+    var sm = document.createElement('small'); sm.textContent = u.max > 1 ? 'Lv ' + lv + '/' + u.max : (lv ? 'OWNED' : '');
+    a.appendChild(sm);
+    var b = document.createElement('button'); b.className = 'sbtn';
+    if (lv >= u.max) { b.textContent = 'MAX'; b.disabled = true; }
+    else { b.textContent = 'BUY ' + u.cost[lv]; b.disabled = SAVE.bank < u.cost[lv]; }
+    b.addEventListener('click', function(){ buyUpgrade(u.k); });
+    row.appendChild(a); row.appendChild(b); box.appendChild(row);
+  });
+}
+
 best = 0;
 try { best = parseInt(localStorage.getItem('nawabScooterBest') || '0', 10) || 0; } catch (e) {}
 
@@ -383,7 +457,29 @@ var TRICK_COLS  = ['#f97316', '#a855f7', '#06b6d4', '#eab308'];
 var CAR_COLS    = ['#ef4444','#3b82f6','#22c55e','#f97316','#8b5cf6','#ec4899','#14b8a6'];
 var BOARDS = [['NAWAB SCOOTER', '#f97316'], ['RIDE ON!', '#2563eb'], ['WHEELIE KING', '#16a34a'], ['GO NITRO', '#9333ea']];
 
-function addScore(n) { score += n * (pX2 > 0 ? 2 : 1); }
+function comboMult() { return 1 + Math.min(4, Math.floor(combo / 10)); }
+function addScore(n) { var v = n * (pX2 > 0 ? 2 : 1) * comboMult(); score += v; return v; }
+function gainPop(n, x, y, col, label) {
+  var v = addScore(n);
+  popup(x, y, (label ? label + ' ' : '') + '+' + v, col);
+  updHUD();
+  return v;
+}
+var COMBO_T = 200;
+function bump(n) {
+  var before = comboMult();
+  combo += n; comboT = COMBO_T;
+  if (comboMult() > before) { sfx('combo'); popup(lx(curLT,0), GROUND_Y - 110, 'COMBO x' + comboMult() + '!', '#fde047'); }
+  updCombo();
+}
+function updCombo() {
+  var el = document.getElementById('cb');
+  if (combo <= 0 || STATE !== 'play') { el.className = ''; return; }
+  var m = comboMult();
+  el.className = 'on' + (m > 1 ? ' hot' : '');
+  document.getElementById('cbT').textContent = m > 1 ? 'x' + m + ' COMBO' : 'COMBO ' + combo + '/10';
+  document.getElementById('cbBar').style.width = Math.round(100 * comboT / COMBO_T) + '%';
+}
 
 function init() {
   frame=0; score=0; coins=0; tricks=0; flips=0; dist=0; travel=0;
@@ -395,12 +491,13 @@ function init() {
   boost=0;
   wHeld=false; wAng=0; wVel=0; wTime=0; wBest=0; wPts=0; hinted=false;
   pMag=0; pX2=0; pShield=false; invuln=0; powerCount=0; nightSeen=false;
+  combo=0; comboT=0; reviveCount=0; nextMile=250; bestBeaten=false;
   dayT = 0.04; calcTime();
   setWBtn(false);
   obstacles=[]; collectibles=[]; ramps=[]; particles=[]; popups=[]; scenery=[];
   for (var z = -0.1; z < 1; z += 0.09) spawnScenery(z);
   document.getElementById('trickEl').classList.remove('on');
-  updHUD(); updPills();
+  updHUD(); updPills(); updCombo();
 }
 
 // ── Daily missions ────────────────────────────────────────────────────────────
@@ -499,10 +596,14 @@ function spawnScenery(z) {
 }
 
 function spawnObs() {
-  var l = ri(0,2);
-  for (var i=0; i<obstacles.length; i++) {
-    if (obstacles[i].lane === l && obstacles[i].z > 0.75) return;
-  }
+  // never block every lane: only use lanes that are clear near the horizon,
+  // and always leave at least one lane open
+  var busy = [false, false, false], i;
+  for (i=0; i<obstacles.length; i++) if (obstacles[i].z > 0.6) busy[obstacles[i].lane] = true;
+  var free = [];
+  for (i=0; i<3; i++) if (!busy[i]) free.push(i);
+  if (free.length <= 1) return;
+  var l = free[ri(0, free.length - 1)];
   var types = ['car','car','van','barrier'];
   obstacles.push({ lane:l, lt:LANES[l], z:1,
     type: types[ri(0,3)], col: CAR_COLS[ri(0,CAR_COLS.length-1)] });
@@ -576,8 +677,8 @@ function updPills() {
 }
 function activatePower(t, px, py) {
   powerCount++;
-  if (t === 'magnet') pMag = PW.magnet.dur;
-  else if (t === 'x2') pX2 = PW.x2.dur;
+  if (t === 'magnet') pMag = PW.magnet.dur + SAVE.up.mag * 120;
+  else if (t === 'x2') pX2 = PW.x2.dur + SAVE.up.x2 * 120;
   else pShield = true;
   popup(px, py - 22, PW[t].name + '!', PW[t].col);
   sfx('power');
@@ -594,12 +695,11 @@ function endWheelie() {
   if (wTime >= 45) {
     var secs = wTime / 60;
     var bonus = Math.floor(secs * 40);
-    addScore(bonus);
     tricks++;
+    bump(3);
+    gainPop(bonus, lx(curLT,0), GROUND_Y-70, '#4ade80');
     banner('WHEELIE ' + secs.toFixed(1) + 's!', '#16a34a');
-    popup(lx(curLT,0), GROUND_Y-70, '+' + bonus * (pX2 > 0 ? 2 : 1), '#4ade80');
     sfx('trick');
-    updHUD();
   }
   wAng = 0; wVel = 0; wTime = 0; wPts = 0;
 }
@@ -643,7 +743,7 @@ function loopOut() {
 function update() {
   frame++;
   boost = Math.max(0, boost - 0.00004);
-  speed = Math.min(0.034, Math.min(0.03, 0.011 + frame * 0.0000055) + boost);
+  speed = Math.min(0.03, Math.min(0.026, 0.0095 + frame * 0.0000035) + boost);
   dist += speed * 3.5;
   travel += speed;
   bgOff  = (bgOff  + speed * 0.22) % 1;
@@ -658,6 +758,9 @@ function update() {
   if (pX2 > 0) pX2--;
   if (invuln > 0) invuln--;
   if (frame % 10 === 0) { updPills(); checkMissions(); }
+  if (comboT > 0) { comboT--; if (comboT === 0) combo = 0; if (frame % 4 === 0 || comboT === 0) updCombo(); }
+  if (dist >= nextMile) { banner(nextMile + 'm!', '#0ea5e9', 60); sfx('mile'); nextMile += 250; }
+  if (!bestBeaten && best > 0 && score > best) { bestBeaten = true; banner('NEW BEST!', '#ca8a04', 90); sfx('mission'); }
 
   // First-ride hint so nobody misses the wheelie
   if (!hinted && frame === 150 && wBest === 0) {
@@ -680,13 +783,11 @@ function update() {
       if (spinning) {
         var n = Math.floor(spinAng / (Math.PI*2));
         if (n >= 1) {
-          var pts = n * 90;
-          addScore(pts);
           flips += n;
+          bump(3 * n);
+          gainPop(n * 90, lx(curLT,0), GROUND_Y-60, TRICK_COLS[Math.min(n-1,3)]);
           showTrick(n);
           sfx('trick');
-          popup(lx(curLT,0), GROUND_Y-60, '+' + pts * (pX2 > 0 ? 2 : 1), TRICK_COLS[Math.min(n-1,3)]);
-          updHUD();
         }
         spinning = false; spinAng = 0;
       }
@@ -731,7 +832,7 @@ function update() {
   if (invuln === 0) {
     for (i=0; i<obstacles.length; i++) {
       var o = obstacles[i];
-      if (o.z < 0.05 && o.z > -0.04 && Math.abs(o.lt - curLT) < 0.12 && grounded) {
+      if (o.z < 0.035 && o.z > -0.03 && Math.abs(o.lt - curLT) < 0.09 && grounded) {
         if (pShield) {
           pShield = false; invuln = 50; shake = 7;
           burst(lx(o.lt, 0), GROUND_Y - 20, '#60a5fa', 22);
@@ -745,6 +846,16 @@ function update() {
         die(); return;
       }
     }
+  }
+
+  // Close calls: an obstacle passes right beside you (or under you mid-jump)
+  for (i=0; i<obstacles.length; i++) {
+    var no = obstacles[i];
+    if (no.nm || no.z > -0.03) continue;
+    no.nm = true;
+    var dl = Math.abs(no.lt - curLT);
+    if (!grounded && dl < 0.12) { bump(3); gainPop(40, lx(curLT,0), GROUND_Y - 95, '#38bdf8', 'JUMPED IT!'); sfx('near'); }
+    else if (dl >= 0.09 && dl < 0.36) { bump(2); gainPop(20, lx(curLT,0), GROUND_Y - 95, '#38bdf8', 'CLOSE CALL'); sfx('near'); }
   }
 
   // Magnet pulls coins and gems into your lane
@@ -764,17 +875,18 @@ function update() {
       var px = lx(curLT, 0), py2 = GROUND_Y + pY - 30;
       burst(px, py2, c.col, 8);
       if (c.type === 'nitro') {
-        boost = Math.min(0.008, boost + 0.005);
+        boost = Math.min(0.006, boost + 0.004);
+        bump(1);
         popup(px, py2-22, 'BOOST!', '#c084fc');
         sfx('nitro');
       } else if (PW[c.type]) {
         activatePower(c.type, px, py2);
       } else {
         coins += c.val;
-        addScore(c.val * 15);
-        popup(px, py2-22, '+' + (c.val * 15 * (pX2 > 0 ? 2 : 1)), c.col);
+        SAVE.bank += c.val;
+        bump(c.type === 'gem' ? 2 : 1);
+        gainPop(c.val * 15, px, py2-22, c.col);
         sfx(c.type === 'gem' ? 'gem' : 'coin');
-        updHUD();
       }
     }
   }
@@ -783,15 +895,16 @@ function update() {
   if (frame % 4 === 0) { addScore(1); updHUD(); }
 
   // Spawn schedule
-  var t = Math.max(0.3, 1 - frame/5500);
-  if (frame % Math.max(20, Math.floor(68*t))  === 0) spawnObs();
-  if (frame % Math.max(50, Math.floor(130*t)) === 0) spawnRamp();
+  var t = Math.max(0.35, 1 - frame/7000);
+  if (frame > 240 && frame % Math.max(30, Math.floor(84*t)) === 0) spawnObs();
+  if (frame % Math.max(60, Math.floor(130*t)) === 0) spawnRamp();
+  if (frame === 50) spawnRow();
   if (frame % Math.max(14, Math.floor(42*t))  === 0) spawnCoin(ri(0,2));
   if (frame % 88 === 0) spawnRow();
   if (frame % Math.max(65, Math.floor(160*t)) === 0) {
     spawnCoin(ri(0,2), 0, Math.random() < 0.38 ? 'gem' : 'nitro');
   }
-  if (frame % 540 === 270) spawnCoin(ri(0,2), 0, PW_TYPES[ri(0,2)]);
+  if (frame % 420 === 200) spawnCoin(ri(0,2), 0, PW_TYPES[ri(0,2)]);
   // keep the roadside filled (spacing in world z stays constant)
   var maxZ = -1;
   for (i=0; i<scenery.length; i++) if (scenery[i].z > maxZ) maxZ = scenery[i].z;
@@ -1553,6 +1666,10 @@ function die() {
   document.getElementById('oWh').textContent = (wBest/60).toFixed(1) + 's';
   wHeld = false; setWBtn(false);
   pMag = 0; pX2 = 0; pShield = false; updPills();
+  combo = 0; comboT = 0; updCombo();
+  saveGame();
+  document.getElementById('oBank').textContent = 'WALLET: ' + SAVE.bank + ' COINS';
+  renderRevive();
   renderMissions();
   setTimeout(function(){ document.getElementById('sOver').classList.remove('off'); }, 600);
 }
@@ -1595,7 +1712,9 @@ document.addEventListener('keydown', function(e) {
   else if (e.key==='m' || e.key==='M') { audioInit(); setMute(!muted); }
   else if (e.key==='Enter') {
     if (STATE === 'start') document.getElementById('btnStart').click();
-    else if (STATE === 'dead' && !document.getElementById('sOver').classList.contains('off')) document.getElementById('btnRetry').click();
+    else if (STATE === 'dead' && !document.getElementById('sOver').classList.contains('off')) {
+      if (reviveCost() === 0) revive(); else document.getElementById('btnRetry').click();
+    }
   }
 });
 document.addEventListener('keyup', function(e) {
@@ -1662,8 +1781,40 @@ muteBtn.addEventListener('click', function(e){
 function startRun() {
   audioInit();
   init(); STATE = 'play';
+  if (SAVE.up.shield) { pShield = true; updPills(); }
   musicStart();
 }
+function reviveCost() { return reviveCount === 0 ? 0 : 50 * Math.pow(2, reviveCount - 1); }
+function renderRevive() {
+  var b = document.getElementById('btnRevive'), c = reviveCost();
+  b.textContent = c === 0 ? 'KEEP RIDING (FREE)' : 'KEEP RIDING \u2022 ' + c + ' COINS';
+  b.disabled = c > SAVE.bank;
+}
+function revive() {
+  var c = reviveCost();
+  if (STATE !== 'dead' || c > SAVE.bank) return;
+  SAVE.bank -= c; saveGame();
+  reviveCount++;
+  STATE = 'play';
+  document.getElementById('sOver').classList.add('off');
+  document.getElementById('oWhy').style.display = 'none';
+  obstacles = obstacles.filter(function(o){ return o.z > 0.55; });
+  ramps = [];
+  invuln = 150; hitFlash = 0; shake = 0;
+  wAng = 0; wVel = 0; wTime = 0; wHeld = false; setWBtn(false);
+  pY = 0; pVY = 0; grounded = true; spinning = false; spinAng = 0;
+  audioInit(); musicStart();
+  banner('KEEP RIDING!', '#16a34a', 70);
+  updHUD();
+}
+document.getElementById('btnRevive').addEventListener('click', revive);
+document.getElementById('btnMenu').addEventListener('click', function(){
+  init(); STATE = 'start';
+  document.getElementById('sOver').classList.add('off');
+  document.getElementById('oWhy').style.display = 'none';
+  document.getElementById('sStart').classList.remove('off');
+  renderShop(); renderMissions();
+});
 document.getElementById('btnStart').addEventListener('click', function(){
   startRun();
   document.getElementById('sStart').classList.add('off');
@@ -1679,6 +1830,8 @@ fit();
 init();   // set up state before the first frame renders
 loadMissions();
 renderMissions();
+renderShop();
+document.addEventListener('visibilitychange', function(){ if (document.hidden) saveGame(); });
 loop();
 </script>
 </body>
